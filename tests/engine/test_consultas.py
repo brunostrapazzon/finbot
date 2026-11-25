@@ -2,7 +2,7 @@ import pytest
 
 from finbot.db.session import get_config
 from finbot.engine import consultas as c
-from tests.engine.conftest import HOJE
+from tests.base_dados import HOJE
 
 
 def test_total_exclui_fatura_transferencia_e_suspeita(sessao, base):
