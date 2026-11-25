@@ -75,10 +75,15 @@ def renderizar_template(resumo: dict) -> str:
         linhas.append("\n<b>Destaques</b>")
         linhas += [f"• {escape(f)}" for f in resumo["fatos"]]
 
-    if resumo.get("sem_categoria_lista"):
-        linhas.append("\n<b>Sem categoria para revisar</b>")
-        linhas += [
-            f"• {_d(x['data'])} {escape(x['estabelecimento'])}: {formatar(x['valor'])}"
-            for x in resumo["sem_categoria_lista"]
-        ]
+    linhas += bloco_sem_categoria(resumo)
     return "\n".join(linhas)
+
+
+def bloco_sem_categoria(resumo: dict) -> list[str]:
+    """Lista para revisar. Montada pelo código, nunca pela IA (tem estabelecimentos)."""
+    if not resumo.get("sem_categoria_lista"):
+        return []
+    return ["\n<b>Sem categoria para revisar</b>"] + [
+        f"• {_d(x['data'])} {escape(x['estabelecimento'])}: {formatar(x['valor'])}"
+        for x in resumo["sem_categoria_lista"]
+    ]

@@ -14,3 +14,6 @@ def engine():
 def sessao(engine):
     with sessionmaker_para(engine)() as s:
         yield s
+
+
+from tests.base_dados import base  # noqa: E402,F401  (fixture compartilhada)
