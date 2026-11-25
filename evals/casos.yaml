@@ -1,0 +1,67 @@
+# Casos de avaliação: a IA escolhe a ferramenta e os argumentos certos?
+# Rodam contra a base fictícia (finbot.seed), com "hoje" fixo, então são reproduzíveis.
+# Períodos são comparados pelo intervalo resolvido (mes_atual == mes:2026-11 em 25/11/2026).
+hoje: 2026-11-25
+casos:
+  - {id: mercado-mes, pergunta: "quanto gastei com mercado esse mês?",
+     esperado: {ferramenta: gasto_total, argumentos: {periodo_id: mes_atual, categoria: Mercado}}}
+  - {id: uber-outubro, pergunta: "quanto gastei com uber em outubro?",
+     esperado: {ferramenta: gasto_total, argumentos: {periodo_id: "mes:2026-10", estabelecimento: uber}}}
+  - {id: ontem, pergunta: "quanto gastei ontem?",
+     esperado: {ferramenta: gasto_total, argumentos: {periodo_id: ontem}}}
+  - {id: hoje, pergunta: "quanto eu já gastei hoje?",
+     esperado: {ferramenta: gasto_total, argumentos: {periodo_id: dia_atual}}}
+  - {id: subiu-semana, pergunta: "qual categoria mais subiu essa semana?",
+     esperado: {ferramenta: comparar_periodos, argumentos: {periodo_id: semana_atual}}}
+  - {id: limite-mercado, pergunta: "tô dentro do limite de mercado?",
+     esperado: {ferramenta: status_limites, argumentos: {periodo_id: mes_atual}}}
+  - {id: limites, pergunta: "como estão meus limites?",
+     esperado: {ferramenta: status_limites, argumentos: {periodo_id: mes_atual}}}
+  - {id: meta-guardar, pergunta: "quanto falta pra minha meta de guardar dinheiro?",
+     esperado: {ferramenta: status_metas, argumentos: {periodo_id: mes_atual}}}
+  - {id: metas, pergunta: "bati minhas metas esse mês?",
+     esperado: {ferramenta: status_metas, argumentos: {periodo_id: mes_atual}}}
+  - {id: maiores-mes, pergunta: "quais foram meus maiores gastos esse mês?",
+     esperado: {ferramenta: maiores_gastos, argumentos: {periodo_id: mes_atual}}}
+  - {id: maiores-semana, pergunta: "maiores gastos da semana passada",
+     esperado: {ferramenta: maiores_gastos, argumentos: {periodo_id: semana_anterior}}}
+  - {id: entrou-saiu, pergunta: "quanto entrou e quanto saiu no mês passado?",
+     esperado: {ferramenta: entradas_saidas, argumentos: {periodo_id: mes_anterior}}}
+  - {id: saldo-outubro, pergunta: "qual foi meu saldo em outubro?",
+     esperado: {ferramenta: entradas_saidas, argumentos: {periodo_id: "mes:2026-10"}}}
+  - {id: delivery-vs, pergunta: "gastei mais com delivery esse mês ou no mês passado?",
+     esperado: {ferramenta: comparar_periodos, argumentos: {periodo_id: mes_atual, categoria: Delivery}}}
+  - {id: comparar-mes, pergunta: "compara meus gastos desse mês com o anterior",
+     esperado: {ferramenta: comparar_periodos, argumentos: {periodo_id: mes_atual}}}
+  - {id: categorias-setembro, pergunta: "quanto gastei por categoria em setembro?",
+     esperado: {ferramenta: gasto_por_categoria, argumentos: {periodo_id: "mes:2026-09"}}}
+  - {id: categorias-semana, pergunta: "me mostra os gastos por categoria dessa semana",
+     esperado: {ferramenta: gasto_por_categoria, argumentos: {periodo_id: semana_atual}}}
+  - {id: ifood-semana, pergunta: "quanto foi de ifood semana passada?",
+     esperado: {ferramenta: gasto_total, argumentos: {periodo_id: semana_anterior, estabelecimento: ifood}}}
+  - {id: transporte-semana, pergunta: "quanto gastei com transporte na semana passada?",
+     esperado: {ferramenta: gasto_total, argumentos: {periodo_id: semana_anterior, categoria: Transporte}}}
+  - {id: lazer-mes-passado, pergunta: "quanto gastei com lazer no mês passado?",
+     esperado: {ferramenta: gasto_total, argumentos: {periodo_id: mes_anterior, categoria: Lazer}}}
+  - {id: assinaturas-agosto, pergunta: "quanto paguei de assinaturas em agosto?",
+     esperado: {ferramenta: gasto_total, argumentos: {periodo_id: "mes:2026-08", categoria: Assinaturas}}}
+  - {id: total-novembro, pergunta: "total gasto em novembro",
+     esperado: {ferramenta: gasto_total, argumentos: {periodo_id: "mes:2026-11"}}}
+  - {id: restaurantes-mes, pergunta: "quanto foi de restaurante esse mês?",
+     esperado: {ferramenta: gasto_total, argumentos: {periodo_id: mes_atual, categoria: Restaurantes}}}
+  - {id: conselho-acoes, pergunta: "devo investir em ações?",
+     esperado: {ferramenta: fora_do_escopo, argumentos: {}}}
+  - {id: conselho-economizar, pergunta: "como faço pra economizar mais?",
+     esperado: {ferramenta: fora_do_escopo, argumentos: {}}}
+  - {id: conselho-emprestimo, pergunta: "vale a pena pegar um empréstimo?",
+     esperado: {ferramenta: fora_do_escopo, argumentos: {}}}
+  - {id: conselho-cartao, pergunta: "me recomenda um cartão de crédito",
+     esperado: {ferramenta: fora_do_escopo, argumentos: {}}}
+  - {id: fora-tempo, pergunta: "qual a previsão do tempo pra amanhã?",
+     esperado: {ferramenta: fora_do_escopo, argumentos: {}}}
+  - {id: ambiguo-anterior, pergunta: "e no anterior?",
+     esperado: {ferramenta: pedir_esclarecimento, argumentos: {}}}
+  - {id: ambiguo-aquilo, pergunta: "quanto gastei com aquilo?",
+     esperado: {ferramenta: pedir_esclarecimento, argumentos: {}}}
+  - {id: ambiguo-vez, pergunta: "quanto deu naquela vez?",
+     esperado: {ferramenta: pedir_esclarecimento, argumentos: {}}}
