@@ -146,7 +146,10 @@ async def alertar(app: Application) -> None:
 
 async def ao_iniciar(app: Application) -> None:
     """post_init do Application: agenda e recupera o que ficou pendente."""
+    from finbot.bot.sync import agendar_sync
+
     agendar(app)
+    agendar_sync(app)
     enviados = await enviar_pendentes(app, agora())
     if enviados:
         log.info("pendentes enviados: %s", enviados)
