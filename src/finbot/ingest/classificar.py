@@ -1,0 +1,94 @@
+"""Normalização de estabelecimento, escolha de regra e classificação do tipo."""
+
+import re
+import unicodedata
+from collections.abc import Sequence
+
+from finbot.db.models import RegraCategorizacao
+from finbot.sources.base import TransacaoNormalizada
+
+# Prefixos que dizem o meio de pagamento, não o estabelecimento. Ordem: mais longo primeiro.
+PREFIXOS_MEIO = [
+    "COMPRA NO CREDITO",
+    "COMPRA NO DEBITO",
+    "COMPRA CREDITO",
+    "COMPRA DEBITO",
+    "COMPRA CARTAO",
+    "PIX ENVIADO",
+    "PIX RECEBIDO",
+    "PIX QR CODE",
+    "PIX",
+    "TED ENVIADA",
+    "TED RECEBIDA",
+    "TRANSFERENCIA ENVIADA",
+    "TRANSFERENCIA RECEBIDA",
+    "PAGAMENTO DE BOLETO",
+    "ESTORNO",
+    "CASHBACK",
+    "REEMBOLSO",
+]
+# Intermediadores que aparecem como "XXX*LOJA".
+PREFIXOS_INTERMEDIADOR = [
+    "IFD",
+    "PAG",
+    "PG",
+    "MP",
+    "EC",
+    "PICPAY",
+    "PAGSEGURO",
+    "SUMUP",
+    "MERCPAGO",
+]
+PADROES_FATURA = ["PAGAMENTO FATURA", "PAGAMENTO DE FATURA", "PAG FATURA", "PAGTO FATURA"]
+PADROES_ESTORNO = ["ESTORNO", "CASHBACK", "REEMBOLSO"]
+
+_INTERMEDIADOR = re.compile(r"^(?:" + "|".join(PREFIXOS_INTERMEDIADOR) + r")\s?\*")
+
+
+def sem_acento_maiusculo(texto: str) -> str:
+    nfkd = unicodedata.normalize("NFKD", texto)
+    return "".join(c for c in nfkd if not unicodedata.combining(c)).upper()
+
+
+def normalizar_estabelecimento(descricao: str) -> str:
+    t = sem_acento_maiusculo(descricao).strip()
+    t = _INTERMEDIADOR.sub("", t)
+    t = re.sub(r"[^A-Z0-9/ ]", " ", t)  # pontuação e '*' viram espaço
+    t = re.sub(r"\s+", " ", t).strip()
+    for p in PREFIXOS_MEIO:
+        if t == p or t.startswith(p + " "):
+            t = t[len(p) :].strip()
+            break
+    t = re.sub(r"\b\d{1,2}/\d{1,2}(/\d{2,4})?\b", " ", t)  # parcela ou data
+    t = re.sub(r"\b\d{4,}\b", " ", t)  # códigos longos
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def achar_regra(
+    estabelecimento: str, regras: Sequence[RegraCategorizacao]
+) -> RegraCategorizacao | None:
+    """Casamento exato primeiro; depois o padrão mais longo contido no estabelecimento."""
+    for r in regras:
+        if r.padrao == estabelecimento:
+            return r
+    contidas = [r for r in regras if r.padrao and r.padrao in estabelecimento]
+    return max(contidas, key=lambda r: len(r.padrao), default=None)
+
+
+def eh_estorno(descricao: str) -> bool:
+    t = sem_acento_maiusculo(descricao)
+    return any(p in t for p in PADROES_ESTORNO)
+
+
+def classificar_tipo(
+    t: TransacaoNormalizada, estabelecimento: str, regras: Sequence[RegraCategorizacao]
+) -> str:
+    regra = achar_regra(estabelecimento, regras)
+    if regra is not None and regra.tipo:
+        return regra.tipo
+    if t.dica_tipo:
+        return t.dica_tipo
+    bruto = sem_acento_maiusculo(t.descricao)
+    if any(p in bruto for p in PADROES_FATURA):
+        return "pagamento_fatura"
+    return "gasto" if t.valor < 0 else "receita"
