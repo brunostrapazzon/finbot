@@ -3,6 +3,7 @@
 Quem decide é o usuário. Cada escolha de categoria vira uma regra para o estabelecimento.
 """
 
+import re
 from html import escape
 
 from sqlalchemy import select
@@ -16,6 +17,8 @@ from finbot.dinheiro import formatar
 from finbot.ingest.pipeline import ResultadoIngestao, precisa_categoria
 
 # Ao juntar duplicados, mantém a fonte automática mais confiável.
+# Perguntas por vez: uma rajada grande bate no limite de mensagens do Telegram.
+MAX_PERGUNTAS = 8
 PRIORIDADE_FONTE = {"pluggy": 3, "ofx": 2, "manual": 1}
 
 
@@ -51,7 +54,9 @@ async def perguntar_categorias(app: Application, ids: list[int]) -> None:
         por_estab: dict[str, list[Transacao]] = {}
         for tx in s.scalars(select(Transacao).where(Transacao.id.in_(ids)).order_by(Transacao.id)):
             por_estab.setdefault(tx.estabelecimento, []).append(tx)
-        for estab, txs in por_estab.items():
+        lote = list(por_estab.items())[:MAX_PERGUNTAS]
+        resto = len(por_estab) - len(lote)
+        for estab, txs in lote:
             tx = txs[0]
             rotulo = "Estorno" if tx.tipo == "receita" else "Gasto novo"
             texto = f"{rotulo}: <b>{escape(estab or tx.descricao)}</b> · {formatar(abs(tx.valor))}"
@@ -64,6 +69,35 @@ async def perguntar_categorias(app: Application, ids: list[int]) -> None:
             await app.bot.send_message(
                 chat_id, texto, parse_mode="HTML", reply_markup=_teclado_categorias(s, tx.id)
             )
+    if resto > 0:
+        await app.bot.send_message(
+            chat_id,
+            f"Mais {resto} lugares sem categoria. Responda estes e mande /pendentes "
+            "para ver os próximos.",
+        )
+
+
+def ids_sem_categoria(sessao: Session) -> list[int]:
+    """Transações que ainda esperam uma escolha de categoria (para /pendentes)."""
+    candidatas = sessao.scalars(
+        select(Transacao)
+        .where(
+            Transacao.categoria_id.is_(None),
+            Transacao.suspeita_de.is_(None),
+            Transacao.tipo.in_(("gasto", "receita")),
+        )
+        .order_by(Transacao.id)
+    )
+    return [t.id for t in candidatas if precisa_categoria(t)]
+
+
+async def pendentes(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    with context.bot_data["db"]() as s:
+        ids = ids_sem_categoria(s)
+    if not ids:
+        await update.effective_message.reply_text("Nada sem categoria. Tudo em dia.")
+        return
+    await perguntar_categorias(context.application, ids)
 
 
 async def perguntar_suspeitas(app: Application, ids: list[int]) -> None:
@@ -147,7 +181,7 @@ async def ao_escolher_categoria(update: Update, context: ContextTypes.DEFAULT_TY
             await q.edit_message_text("Essa transação não existe mais.")
             return
         estab = tx.estabelecimento
-        nome = escape(estab or tx.descricao)
+        nome = estab or tx.descricao  # mensagens sem parse_mode: texto puro, sem escape
         if escolha == "pular":
             await q.edit_message_text(f"Ok, {nome} ficou sem categoria.")
         elif escolha == "nova":
@@ -164,13 +198,16 @@ async def ao_escolher_categoria(update: Update, context: ContextTypes.DEFAULT_TY
                 await q.edit_message_text("Essa categoria não existe mais.")
                 return
             n = aplicar_categoria(s, estab, cat.id)
-            await q.edit_message_text(f"✓ {nome} → {escape(cat.nome)} ({_plural(n)}).")
+            await q.edit_message_text(f"✓ {nome} → {cat.nome} ({_plural(n)}).")
 
 
 async def criar_categoria_pendente(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Resposta de texto depois do botão '+ Nova'."""
-    tid = context.user_data.pop("nova_cat_para")
     nome = update.message.text.strip()[:40]
+    if not re.search(r"\w", nome):
+        await update.message.reply_text("Manda um nome com letras ou números para a categoria.")
+        return  # continua esperando o nome
+    tid = context.user_data.pop("nova_cat_para")
     with context.bot_data["db"]() as s:
         tx = s.get(Transacao, tid)
         cat = s.scalar(select(Categoria).where(Categoria.nome == nome))

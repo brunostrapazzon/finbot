@@ -166,3 +166,38 @@ async def test_resolver_duplicado_repassa_outras_suspeitas_para_a_mantida(bot_ap
     await bot_app.process_update(clique(bot_app, f"dup:{res.suspeitas[0]}:mesma"))
     with db() as s:
         assert s.get(Transacao, extra_id).suspeita_de == res.suspeitas[0]
+
+
+async def test_botao_mostra_nome_sem_entidade_html(bot_app, db):
+    _categoria(db, "Bares & Lazer")
+    await _processar(bot_app, db, [tn("BAR DO ZE", -100)])
+    await bot_app.process_update(clique(bot_app, dict(bot_app.fake.botoes())["Bares & Lazer"]))
+    assert "BAR DO ZE → Bares & Lazer" in bot_app.fake.textos()[-1]
+
+
+async def test_nome_de_categoria_vazio_pede_de_novo(bot_app, db):
+    await _processar(bot_app, db, [tn("ACADEMIA X", -9900)])
+    await bot_app.process_update(clique(bot_app, dict(bot_app.fake.botoes())["+ Nova"]))
+    await bot_app.process_update(msg(bot_app, "   ."))
+    assert "nome" in bot_app.fake.textos()[-1].lower()
+    await bot_app.process_update(msg(bot_app, "Saúde"))
+    with db() as s:
+        assert s.scalars(select(Categoria.nome)).all() == ["Saúde"]
+
+
+async def test_muitas_perguntas_vem_em_lotes(bot_app, db):
+    from finbot.bot.categorizacao import MAX_PERGUNTAS
+
+    await _processar(bot_app, db, [tn(f"LOJA {chr(65 + i)}", -100 - i) for i in range(15)])
+    perguntas = [t for t in bot_app.fake.textos() if "Qual a categoria" in t]
+    assert len(perguntas) == MAX_PERGUNTAS
+    assert f"Mais {15 - MAX_PERGUNTAS} lugares sem categoria" in bot_app.fake.textos()[-1]
+    bot_app.fake.limpar()
+    await bot_app.process_update(msg(bot_app, "/pendentes"))
+    perguntas = [t for t in bot_app.fake.textos() if "Qual a categoria" in t]
+    assert len(perguntas) == MAX_PERGUNTAS  # as mesmas, até serem respondidas
+
+
+async def test_pendentes_sem_nada(bot_app):
+    await bot_app.process_update(msg(bot_app, "/pendentes"))
+    assert "Nada sem categoria" in bot_app.fake.textos()[-1]

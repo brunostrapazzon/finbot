@@ -23,17 +23,16 @@ def achar_suspeita(sessao: Session, t: TransacaoNormalizada, estabelecimento: st
             Transacao.id.not_in(ja_pareadas),
         )
     ).all()
-    parecidas = [
-        c
-        for c in candidatas
-        if c.estabelecimento
-        and estabelecimento
-        and (
-            c.estabelecimento == estabelecimento
-            or c.estabelecimento in estabelecimento
-            or estabelecimento in c.estabelecimento
-        )
-    ]
+
+    def nome_parecido(c: Transacao) -> bool:
+        a, b = c.estabelecimento, estabelecimento
+        return bool(a and b and (a == b or a in b or b in a))
+
+    # Banco e Pluggy podem descrever o mesmo Pix de jeitos bem diferentes. Perguntar é barato e
+    # contar duas vezes é caro: no mesmo dia, mesmo valor basta; em dia vizinho, exige nome.
+    parecidas = [c for c in candidatas if nome_parecido(c) or c.data == t.data]
     if not parecidas:
         return None
-    return min(parecidas, key=lambda c: (abs((c.data - t.data).days), c.id)).id
+    return min(
+        parecidas, key=lambda c: (not nome_parecido(c), abs((c.data - t.data).days), c.id)
+    ).id

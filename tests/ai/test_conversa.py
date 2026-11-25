@@ -115,3 +115,11 @@ async def test_sem_provedor_responde_ajuda(sessao, base):
 async def test_resposta_sem_texto_nem_chamada_responde_ajuda(sessao, base):
     p = Roteiro(RespostaLLM(None, [], "fake", 1, []))
     assert await responder(sessao, CadeiaLLM([p]), "x", HOJE) == TEXTO_AJUDA
+
+
+async def test_resposta_com_conselho_e_trocada(sessao, base):
+    p = Roteiro(
+        chamada("gasto_total", periodo_id="mes_atual"),
+        texto("Você gastou R$ 712,90. Recomendo cortar o delivery."),
+    )
+    assert await responder(sessao, CadeiaLLM([p]), "quanto gastei?", HOJE) == TEXTO_FORA_ESCOPO

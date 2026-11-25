@@ -20,3 +20,16 @@ def numeros_ok(texto: str, *fontes) -> bool:
         except ValueError:
             return False
     return True
+
+
+# Marcas de recomendação. Os "fatos" do motor nunca usam estas formas: só a IA poderia.
+_CONSELHO = re.compile(
+    r"\b(recomend\w*|sugir\w*|sugest[aã]o|considere|deveria|deve(?:ria)? (?:investir|cortar|"
+    r"reduzir|evitar|guardar)|invista|investir em|corte|cortar|reduza|economize|evite)\b",
+    re.IGNORECASE,
+)
+
+
+def tem_conselho(texto: str) -> bool:
+    """Anti-objetivo "a IA não aconselha": texto com recomendação é descartado."""
+    return bool(_CONSELHO.search(texto))

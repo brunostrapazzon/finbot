@@ -106,6 +106,12 @@ def executar(sessao: Session, chamada: ChamadaFerramenta, hoje: date) -> dict:
     args = {k: v for k, v in chamada.argumentos.items() if k in aceitos and v is not None}
     if "periodo_id" not in args:
         return {"erro": "argumentos_invalidos", "faltando": ["periodo_id"]}
+    # O modelo pode mandar tipos errados (lista, número): recusa em vez de quebrar.
+    textos = ("periodo_id", "categoria", "estabelecimento")
+    if any(k in args and not isinstance(args[k], str) for k in textos) or (
+        "n" in args and (isinstance(args["n"], bool) or not isinstance(args["n"], int))
+    ):
+        return {"erro": "argumentos_invalidos"}
     try:
         resultado = fn(sessao, hoje=hoje, **args)
     except consultas.CategoriaInexistente as e:

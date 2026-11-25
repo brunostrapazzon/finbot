@@ -6,7 +6,7 @@ from datetime import date
 from sqlalchemy.orm import Session
 
 from finbot.ai.cadeia import CadeiaLLM, SemProvedor
-from finbot.ai.checagem import numeros_ok
+from finbot.ai.checagem import numeros_ok, tem_conselho
 from finbot.ai.ferramentas import executar, ferramentas_para
 from finbot.bot.comandos import TEXTO_AJUDA
 
@@ -50,6 +50,8 @@ async def responder(sessao: Session, cadeia: CadeiaLLM, pergunta: str, hoje: dat
         if not r.chamadas:
             if not r.texto:
                 return TEXTO_AJUDA
+            if tem_conselho(r.texto):
+                return TEXTO_FORA_ESCOPO
             return r.texto if numeros_ok(r.texto, *resultados) else TEXTO_NUMERO_SUSPEITO
         for c in r.chamadas:
             if c.nome == "fora_do_escopo":

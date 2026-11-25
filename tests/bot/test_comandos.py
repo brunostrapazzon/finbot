@@ -130,3 +130,15 @@ async def test_desfazer_nao_apaga_importados(bot_app, db):
     await enviar(bot_app, "/desfazer")
     with db() as s:
         assert len(s.scalars(select(Transacao)).all()) == 1
+
+
+async def test_texto_puro_nao_mostra_entidade_html(bot_app):
+    await enviar(bot_app, "pão & café 12")
+    assert "Anotado: pão & café R$ 12,00" in bot_app.fake.textos()[0]
+
+
+async def test_ajuda_lista_todos_os_comandos(bot_app):
+    await enviar(bot_app, "/ajuda")
+    texto = bot_app.fake.textos()[-1]
+    for cmd in ("/desfazer", "/pendentes", "/sincronizar", "/resumo", "/importar", "/config"):
+        assert cmd in texto

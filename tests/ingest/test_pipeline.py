@@ -163,3 +163,14 @@ def test_suspeita_pega_a_data_mais_proxima(sessao):
     p = ingerir(sessao, [tn("CAFE", -500, dia=d, fonte="pluggy") for d in (10, 11, 12)])
     o = ingerir(sessao, [tn("CAFE", -500, dia=d) for d in (10, 11, 12)])
     assert [_get(sessao, i).suspeita_de for i in o.novas] == p.novas
+
+
+def test_mesmo_valor_mesmo_dia_outra_fonte_vira_suspeita_mesmo_com_nome_diferente(sessao):
+    ingerir(sessao, [tn("PIX ENVIADO 9F3A2 JOAO FICTICIO LTDA", -12345, fonte="pluggy")])
+    r = ingerir(sessao, [tn("Pagamento Joao", -12345)])
+    assert r.suspeitas == r.novas
+
+
+def test_nome_diferente_em_outro_dia_nao_e_suspeita(sessao):
+    ingerir(sessao, [tn("LOJA A", -12345, dia=10, fonte="pluggy")])
+    assert ingerir(sessao, [tn("LOJA B", -12345, dia=11)]).suspeitas == []

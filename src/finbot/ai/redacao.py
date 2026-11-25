@@ -4,7 +4,7 @@ import json
 from html import escape
 
 from finbot.ai.cadeia import CadeiaLLM, SemProvedor
-from finbot.ai.checagem import numeros_ok
+from finbot.ai.checagem import numeros_ok, tem_conselho
 from finbot.ai.template import bloco_sem_categoria, renderizar_template
 
 SISTEMA_RESUMO = """Você escreve o resumo financeiro do usuário para o Telegram, a partir do \
@@ -32,6 +32,6 @@ async def redigir(cadeia: CadeiaLLM, resumo: dict) -> str:
         r = await cadeia.gerar(SISTEMA_RESUMO, [{"role": "user", "content": dados}])
     except SemProvedor:
         return renderizar_template(resumo)
-    if not r.texto or not numeros_ok(r.texto, resumo):
+    if not r.texto or not numeros_ok(r.texto, resumo) or tem_conselho(r.texto):
         return renderizar_template(resumo)
     return "\n".join([escape(r.texto.strip()), *bloco_sem_categoria(resumo)])
