@@ -1,0 +1,43 @@
+{
+  "_comentario": "Dados fictícios no formato da API do Pluggy (docs.pluggy.ai, conferido em 2026-11-25).",
+  "item": {"id": "item-ficticio", "status": "UPDATED", "consentExpiresAt": null},
+  "accounts": {
+    "page": 1,
+    "total": 2,
+    "totalPages": 1,
+    "results": [
+      {"id": "conta-corrente", "type": "BANK", "subtype": "CHECKING_ACCOUNT", "name": "Conta Corrente",
+       "number": "0001/00000-0", "taxNumber": "000.000.000-00", "owner": "Pessoa Ficticia"},
+      {"id": "conta-cartao", "type": "CREDIT", "subtype": "CREDIT_CARD", "name": "Cartao Ficticio",
+       "number": "xxxx0000", "taxNumber": "000.000.000-00", "owner": "Pessoa Ficticia"}
+    ]
+  },
+  "transactions": {
+    "conta-corrente": [
+      {"id": "cc-1", "description": "Pix enviado Padaria Ficticia", "amount": -45.9, "type": "DEBIT",
+       "date": "2026-11-20T03:00:00.000Z", "status": "POSTED", "category": "Food and drinks",
+       "operationType": "PIX", "currencyCode": "BRL"},
+      {"id": "cc-2", "description": "Salario Empresa Ficticia", "amount": 3500, "type": "CREDIT",
+       "date": "2026-11-05T03:00:00.000Z", "status": "POSTED", "category": "Salary",
+       "operationType": "FOLHA_PAGAMENTO", "currencyCode": "BRL"},
+      {"id": "cc-3", "description": "Pagamento agendado", "amount": -200, "type": "DEBIT",
+       "date": "2026-11-21T03:00:00.000Z", "status": "PENDING", "currencyCode": "BRL"}
+    ],
+    "conta-cartao": [
+      {"id": "cr-1", "description": "Mercado Ficticio", "amount": 120.5, "type": "DEBIT",
+       "date": "2026-11-11T02:30:00.000Z", "status": "POSTED", "category": "Groceries",
+       "operationType": "CARTAO", "currencyCode": "BRL"},
+      {"id": "cr-2", "description": "Loja Ficticia 3/12", "amount": 100, "type": "DEBIT",
+       "date": "2026-11-15T03:00:00.000Z", "status": "POSTED",
+       "creditCardMetadata": {"installmentNumber": 3, "totalInstallments": 12}, "currencyCode": "BRL"},
+      {"id": "cr-3", "description": "Ifood Ficticio", "amount": 42, "type": "DEBIT",
+       "date": "2026-11-21T03:00:00.000Z", "status": "PENDING", "currencyCode": "BRL"},
+      {"id": "cr-4", "description": "Loja Ficticia 4/12", "amount": 100, "type": "DEBIT",
+       "date": "2026-12-15T03:00:00.000Z", "status": "PENDING",
+       "creditCardMetadata": {"installmentNumber": 4, "totalInstallments": 12}, "currencyCode": "BRL"},
+      {"id": "cr-5", "description": "Pagamento recebido", "amount": -1500, "type": "CREDIT",
+       "date": "2026-11-10T03:00:00.000Z", "status": "POSTED", "operationType": "PAGAMENTO_FATURA",
+       "currencyCode": "BRL"}
+    ]
+  }
+}
