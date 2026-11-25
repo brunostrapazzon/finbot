@@ -10,7 +10,8 @@ def main() -> None:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s", level=logging.INFO
     )
     # httpx loga a URL completa, que contém o token do bot.
-    logging.getLogger("httpx").setLevel(logging.WARNING)
+    for nome in ("httpx", "httpx2"):  # SDKs da IA usam httpx2
+        logging.getLogger(nome).setLevel(logging.WARNING)
     settings = get_settings()
     engine = criar_engine(settings.database_url)
     init_db(engine)

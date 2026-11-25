@@ -17,7 +17,7 @@ async def test_mensagem_de_outro_chat_e_ignorada_e_logada_sem_texto(bot_app, cap
 
 
 async def test_callback_de_outro_chat_e_ignorado(bot_app):
-    await bot_app.process_update(clique(bot_app, "ciclo:calendario", chat_id=999))
+    await bot_app.process_update(clique(bot_app, "cat:999999:pular", chat_id=999))
     assert [e for e, _ in bot_app.fake.chamadas if e != "getMe"] == []
 
 
