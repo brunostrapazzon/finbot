@@ -15,3 +15,4 @@ class TransacaoNormalizada:
     parcela: str | None = None  # "3/12"
     dica_tipo: str | None = None
     dica_categoria: str | None = None
+    pendente: bool = False  # Pluggy: compra do cartão ainda na fatura aberta

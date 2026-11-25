@@ -39,6 +39,7 @@ class Transacao(Base):
     conta: Mapped[str]
     parcela: Mapped[str | None]
     dica_categoria: Mapped[str | None]
+    pendente: Mapped[bool] = mapped_column(default=False)
     suspeita_de: Mapped[int | None] = mapped_column(
         ForeignKey("transacoes.id", ondelete="SET NULL")
     )
@@ -77,6 +78,7 @@ class Config(Base):
     resumo_mensal: Mapped[str | None]
     onboarding_ok: Mapped[bool] = mapped_column(default=False)
     alertas_enviados: Mapped[str] = mapped_column(default="{}")
+    ultimo_sync: Mapped[date | None]
 
 
 class ResumoEnviado(Base):

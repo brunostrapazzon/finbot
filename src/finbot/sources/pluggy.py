@@ -23,6 +23,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from finbot.db.models import Transacao
+from finbot.db.session import get_config
+from finbot.ingest.classificar import eh_estorno, normalizar_estabelecimento
 from finbot.ingest.pipeline import ResultadoIngestao, ingerir
 from finbot.relogio import TZ
 from finbot.sources.base import TransacaoNormalizada
@@ -30,6 +32,8 @@ from finbot.sources.base import TransacaoNormalizada
 log = logging.getLogger("finbot.pluggy")
 BASE_URL = "https://api.pluggy.ai"
 JANELA_DIAS = 7
+JANELA_MAX_DIAS = 90
+TOLERANCIA_PENDENTE = 0.10
 STATUS_RECONECTAR = {"LOGIN_ERROR", "WAITING_USER_INPUT"}
 
 
@@ -99,20 +103,27 @@ def converter(tx: dict, conta: dict, hoje: date) -> TransacaoNormalizada | None:
         parcela = f"{meta['installmentNumber']}/{meta['totalInstallments']}"
 
     op = tx.get("operationType")
+    descricao = (tx.get("description") or tx.get("descriptionRaw") or "").strip()
     dica_tipo = None
-    if op == "PAGAMENTO_FATURA" or (cartao and tx.get("type") == "CREDIT" and op == "PAGAMENTO"):
+    if op == "PAGAMENTO_FATURA":
         dica_tipo = "pagamento_fatura"
+    elif cartao and tx.get("type") == "CREDIT":
+        # Crédito no cartão: estorno/cashback abate gasto; qualquer outro é pagamento da fatura,
+        # que já conta como gasto pelas compras e nunca pode virar entrada.
+        if op not in ("ESTORNO", "CASHBACK") and not eh_estorno(descricao):
+            dica_tipo = "pagamento_fatura"
 
     return TransacaoNormalizada(
         fonte="pluggy",
         id_externo=tx["id"],
         data=data,
         valor=valor,
-        descricao=(tx.get("description") or tx.get("descriptionRaw") or "").strip(),
+        descricao=descricao,
         conta=_rotulo_conta(conta),
         parcela=parcela,
         dica_tipo=dica_tipo,
         dica_categoria=tx.get("category"),
+        pendente=tx.get("status") == "PENDING",
     )
 
 
@@ -125,45 +136,67 @@ def _expirada(item: dict) -> bool:
     )
 
 
-def _reconciliar_ids(
+def _mesma_compra(antiga: Transacao, nova: TransacaoNormalizada) -> bool:
+    """Mesma conta, data ±3 dias e mesmo valor. Uma pendente pode confirmar com valor um pouco
+    diferente (IOF, câmbio, gorjeta): aceita até 10% se o estabelecimento for o mesmo."""
+    if antiga.conta != nova.conta or abs((antiga.data - nova.data).days) > 3:
+        return False
+    if antiga.valor == nova.valor:
+        return True
+    mesmo_lugar = antiga.estabelecimento == normalizar_estabelecimento(nova.descricao)
+    return (
+        antiga.pendente
+        and mesmo_lugar
+        and (antiga.valor < 0) == (nova.valor < 0)
+        and abs(antiga.valor - nova.valor) <= abs(antiga.valor) * TOLERANCIA_PENDENTE
+    )
+
+
+def _atualizar(antiga: Transacao, nova: TransacaoNormalizada) -> None:
+    antiga.id_externo, antiga.data, antiga.valor = nova.id_externo, nova.data, nova.valor
+    antiga.parcela, antiga.pendente = nova.parcela, nova.pendente
+
+
+def _reconciliar(
     sessao: Session, itens: list[TransacaoNormalizada], ids_api: set[str], desde: date
 ) -> list[TransacaoNormalizada]:
-    """Uma pendente pode trocar de id ao ser confirmada. Se uma transação do Pluggy sumiu da API
-    e chegou uma nova igual (conta, valor, data ±3 dias), atualiza a antiga em vez de duplicar."""
-    sumidas = [
-        t
+    """Antes da ingestão, alinha o banco com o que a API diz agora:
+    - pendente que voltou com o mesmo id e mudou (valor, confirmada): atualiza;
+    - pendente que sumiu e voltou com outro id: atualiza a antiga em vez de duplicar;
+    - pendente que sumiu sem par (cancelada, pré-autorização): apaga.
+    Só olha transações com data >= desde, que estão inteiras dentro do intervalo buscado.
+    Postada que some da API fica: na dúvida, não apaga dado confirmado."""
+    no_banco = {
+        t.id_externo: t
         for t in sessao.scalars(
             select(Transacao).where(Transacao.fonte == "pluggy", Transacao.data >= desde)
         )
-        if t.id_externo not in ids_api
-    ]
-    existentes = set(
-        sessao.scalars(
-            select(Transacao.id_externo).where(
-                Transacao.fonte == "pluggy", Transacao.id_externo.in_([i.id_externo for i in itens])
-            )
-        )
-    )
+    }
+    sumidas = [t for i, t in no_banco.items() if i not in ids_api]
     restantes = []
     for t in itens:
-        par = None
-        if t.id_externo not in existentes:
-            par = next(
-                (
-                    s
-                    for s in sumidas
-                    if s.conta == t.conta
-                    and s.valor == t.valor
-                    and abs((s.data - t.data).days) <= 3
-                ),
-                None,
+        existente = no_banco.get(t.id_externo) or sessao.scalar(
+            select(Transacao).where(
+                Transacao.fonte == "pluggy", Transacao.id_externo == t.id_externo
             )
+        )
+        if existente is not None:
+            if existente.pendente and (existente.valor != t.valor or not t.pendente):
+                _atualizar(existente, t)
+            restantes.append(t)  # a ingestão conta como repetida
+            continue
+        par = next((s for s in sumidas if _mesma_compra(s, t)), None)
         if par is None:
             restantes.append(t)
             continue
         sumidas.remove(par)
-        par.id_externo, par.data, par.parcela = t.id_externo, t.data, t.parcela
+        _atualizar(par, t)
+    canceladas = [s for s in sumidas if s.pendente]
+    for s in canceladas:
+        sessao.delete(s)
     sessao.commit()
+    if canceladas:
+        log.info("sync pluggy: %d pendentes canceladas removidas", len(canceladas))
     return restantes
 
 
@@ -173,16 +206,23 @@ async def sincronizar(
     await cliente.autenticar()
     if _expirada(await cliente.status_item(item_id)):
         raise ConexaoExpirada
+    cfg = get_config(sessao)
     desde = hoje - timedelta(days=JANELA_DIAS)
+    if cfg.ultimo_sync:  # cobre o período em que o sync ficou parado
+        desde = min(desde, cfg.ultimo_sync - timedelta(days=2))
+    desde = max(desde, hoje - timedelta(days=JANELA_MAX_DIAS))
     itens: list[TransacaoNormalizada] = []
     ids_api: set[str] = set()
     for conta in await cliente.contas(item_id):
-        for tx in await cliente.transacoes(conta["id"], desde, hoje):
+        # margem de 3 dias antes de `desde` para achar o par de uma pendente que mudou de data
+        for tx in await cliente.transacoes(conta["id"], desde - timedelta(days=3), hoje):
             ids_api.add(tx["id"])
             t = converter(tx, conta, hoje)
             if t is not None:
                 itens.append(t)
-    itens = _reconciliar_ids(sessao, itens, ids_api, desde)
+    itens = _reconciliar(sessao, itens, ids_api, desde)
     res = ingerir(sessao, itens)
+    cfg.ultimo_sync = hoje
+    sessao.commit()
     log.info("sync pluggy: novas=%d repetidas=%d", len(res.novas), res.repetidas)
     return res

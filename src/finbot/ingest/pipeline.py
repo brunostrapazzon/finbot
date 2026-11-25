@@ -54,6 +54,7 @@ def ingerir(sessao: Session, itens: Iterable[TransacaoNormalizada]) -> Resultado
             conta=t.conta,
             parcela=t.parcela,
             dica_categoria=t.dica_categoria,
+            pendente=t.pendente,
             categoria_id=categorizar(estab, regras) if tipo in ("gasto", "receita") else None,
             suspeita_de=achar_suspeita(sessao, t, estab),
         )
