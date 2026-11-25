@@ -1,3 +1,5 @@
+import logging
+
 from sqlalchemy.orm import Session, sessionmaker
 from telegram.ext import (
     Application,
@@ -18,6 +20,13 @@ from finbot.bot.importar import importar, receber_documento
 from finbot.bot.onboarding import handler_onboarding
 from finbot.bot.sync import comando_sincronizar
 from finbot.config import Settings
+
+log = logging.getLogger("finbot")
+
+
+async def erro_global(update: object, context) -> None:
+    """Sem traceback nem mensagem: podem conter descrições e valores de transações."""
+    log.error("erro num handler: %s", type(context.error).__name__)
 
 
 def montar_app(
@@ -47,6 +56,7 @@ def montar_app(
         ("meta", comandos.meta),
         ("metas", comandos.metas),
         ("resumo", comandos.resumo),
+        ("desfazer", comandos.desfazer),
         ("importar", importar),
         ("sincronizar", comando_sincronizar),
     ]:
@@ -55,4 +65,5 @@ def montar_app(
     app.add_handler(CallbackQueryHandler(ao_resolver_duplicado, pattern=r"^dup:"))
     app.add_handler(MessageHandler(filters.Document.ALL, receber_documento))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, comandos.texto_livre))
+    app.add_error_handler(erro_global)
     return app

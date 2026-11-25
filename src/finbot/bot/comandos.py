@@ -194,3 +194,27 @@ async def texto_livre(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         res = ingerir(s, itens)
     await _responder(update, _confirmacao(itens))
     await processar_resultado(context.application, res)
+
+
+async def desfazer(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Apaga o último lançamento manual inteiro (todas as parcelas do mesmo lote)."""
+    from finbot.db.models import Transacao
+
+    with context.bot_data["db"]() as s:
+        ultima = s.scalar(
+            select(Transacao).where(Transacao.fonte == "manual").order_by(Transacao.id.desc())
+        )
+        if ultima is None:
+            await _responder(update, "Nenhum lançamento manual para desfazer.")
+            return
+        lote = ultima.id_externo.split("-")[0]
+        txs = s.scalars(
+            select(Transacao).where(
+                Transacao.fonte == "manual", Transacao.id_externo.startswith(f"{lote}-")
+            )
+        ).all() or [ultima]
+        for t in txs:
+            s.delete(t)
+        s.commit()
+        total = sum(-t.valor for t in txs)
+        await _responder(update, f"Desfeito: {ultima.descricao} ({formatar(total)}).")

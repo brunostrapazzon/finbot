@@ -5,6 +5,7 @@ from html import escape
 
 from finbot.dinheiro import formatar
 
+MAX_SEM_CATEGORIA = 20
 TITULOS = {"diario": "Resumo do dia", "semanal": "Resumo da semana", "mensal": "Resumo do mês"}
 
 
@@ -83,7 +84,14 @@ def bloco_sem_categoria(resumo: dict) -> list[str]:
     """Lista para revisar. Montada pelo código, nunca pela IA (tem estabelecimentos)."""
     if not resumo.get("sem_categoria_lista"):
         return []
-    return ["\n<b>Sem categoria para revisar</b>"] + [
+    itens = resumo["sem_categoria_lista"]
+    linhas = ["\n<b>Sem categoria para revisar</b>"] + [
         f"• {_d(x['data'])} {escape(x['estabelecimento'])}: {formatar(x['valor'])}"
-        for x in resumo["sem_categoria_lista"]
+        for x in itens[:MAX_SEM_CATEGORIA]
     ]
+    if len(itens) > MAX_SEM_CATEGORIA:
+        # o Telegram corta mensagens acima de 4096 caracteres
+        linhas.append(
+            f"… e mais {len(itens) - MAX_SEM_CATEGORIA}. Veja e categorize em /categorias."
+        )
+    return linhas

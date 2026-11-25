@@ -142,3 +142,27 @@ async def test_callback_data_cabe_em_64_bytes(bot_app, db):
 async def test_clique_em_transacao_que_nao_existe_mais(bot_app):
     await bot_app.process_update(clique(bot_app, "cat:999999:1"))
     assert "não existe mais" in bot_app.fake.textos()[-1]
+
+
+async def test_resolver_duplicado_repassa_outras_suspeitas_para_a_mantida(bot_app, db):
+    await _processar(bot_app, db, [tn("CAFE", -500, fonte="ofx")])
+    res = await _processar(bot_app, db, [tn("CAFE", -500, fonte="pluggy", dia=10)])
+    with db() as s:  # outra suspeita apontando para a mesma transação (dado legado)
+        orig = s.get(Transacao, res.suspeitas[0]).suspeita_de
+        extra = Transacao(
+            fonte="manual",
+            id_externo="m-extra",
+            data=date(2026, 11, 10),
+            valor=-500,
+            descricao="CAFE",
+            estabelecimento="CAFE",
+            tipo="gasto",
+            conta="dinheiro",
+            suspeita_de=orig,
+        )
+        s.add(extra)
+        s.commit()
+        extra_id = extra.id
+    await bot_app.process_update(clique(bot_app, f"dup:{res.suspeitas[0]}:mesma"))
+    with db() as s:
+        assert s.get(Transacao, extra_id).suspeita_de == res.suspeitas[0]

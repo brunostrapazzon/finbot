@@ -116,8 +116,11 @@ async def enviar_pendentes(app: Application, momento: datetime) -> list[str]:
         if not hhmm:
             continue
         dia = slot_mais_recente(tipo, hhmm, momento, ciclo.semana_inicio, atual.inicio, ant.inicio)
-        if await enviar_resumo(app, tipo, dia):
-            enviados.append(tipo)
+        try:
+            if await enviar_resumo(app, tipo, dia):
+                enviados.append(tipo)
+        except Exception as e:  # noqa: BLE001 - um resumo que falha não pode impedir o bot de subir
+            log.error("resumo pendente falhou: tipo=%s erro=%s", tipo, type(e).__name__)
     return enviados
 
 

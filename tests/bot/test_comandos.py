@@ -107,3 +107,26 @@ async def test_resumo_mes_atual(bot_app):
 async def test_resumo_parametro_invalido(bot_app):
     await enviar(bot_app, "/resumo ano")
     assert "Uso:" in bot_app.fake.textos()[0]
+
+
+async def test_desfazer_apaga_o_ultimo_lancamento_inteiro(bot_app, db):
+    await enviar(bot_app, "almoço 32", "tv 1200 em 12x", "/desfazer")
+    assert "Desfeito: tv" in bot_app.fake.textos()[-1]
+    with db() as s:
+        assert [t.descricao for t in s.scalars(select(Transacao))] == ["almoço"]
+
+
+async def test_desfazer_sem_lancamento(bot_app):
+    await enviar(bot_app, "/desfazer")
+    assert "Nenhum lançamento manual" in bot_app.fake.textos()[-1]
+
+
+async def test_desfazer_nao_apaga_importados(bot_app, db):
+    from finbot.ingest.pipeline import ingerir
+    from finbot.sources.base import TransacaoNormalizada
+
+    with db() as s:
+        ingerir(s, [TransacaoNormalizada("ofx", "F1", date(2026, 11, 20), -100, "X", "c")])
+    await enviar(bot_app, "/desfazer")
+    with db() as s:
+        assert len(s.scalars(select(Transacao)).all()) == 1
