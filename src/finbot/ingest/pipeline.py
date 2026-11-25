@@ -1,0 +1,68 @@
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from finbot.db.models import RegraCategorizacao, Transacao
+from finbot.ingest.categorizar import categorizar
+from finbot.ingest.classificar import classificar_tipo, eh_estorno, normalizar_estabelecimento
+from finbot.ingest.dedup import achar_suspeita
+from finbot.sources.base import TransacaoNormalizada
+
+
+@dataclass
+class ResultadoIngestao:
+    novas: list[int] = field(default_factory=list)
+    repetidas: int = 0
+    suspeitas: list[int] = field(default_factory=list)
+    sem_categoria: list[int] = field(default_factory=list)
+
+
+def _precisa_categoria(tx: Transacao) -> bool:
+    if tx.categoria_id is not None or tx.suspeita_de is not None:
+        return False
+    return tx.tipo == "gasto" or (tx.tipo == "receita" and eh_estorno(tx.descricao))
+
+
+def ingerir(sessao: Session, itens: Iterable[TransacaoNormalizada]) -> ResultadoIngestao:
+    res = ResultadoIngestao()
+    regras = sessao.scalars(select(RegraCategorizacao)).all()
+    vistos: set[tuple[str, str]] = set()
+    for t in itens:
+        chave = (t.fonte, t.id_externo)
+        existe = sessao.scalar(
+            select(Transacao.id).where(
+                Transacao.fonte == t.fonte, Transacao.id_externo == t.id_externo
+            )
+        )
+        if chave in vistos or existe is not None:
+            res.repetidas += 1
+            continue
+        vistos.add(chave)
+
+        estab = normalizar_estabelecimento(t.descricao)
+        tipo = classificar_tipo(t, estab, regras)
+        tx = Transacao(
+            fonte=t.fonte,
+            id_externo=t.id_externo,
+            data=t.data,
+            valor=t.valor,
+            descricao=t.descricao,
+            estabelecimento=estab,
+            tipo=tipo,
+            conta=t.conta,
+            parcela=t.parcela,
+            dica_categoria=t.dica_categoria,
+            categoria_id=categorizar(estab, regras) if tipo in ("gasto", "receita") else None,
+            suspeita_de=achar_suspeita(sessao, t, estab),
+        )
+        sessao.add(tx)
+        sessao.flush()
+        res.novas.append(tx.id)
+        if tx.suspeita_de is not None:
+            res.suspeitas.append(tx.id)
+        if _precisa_categoria(tx):
+            res.sem_categoria.append(tx.id)
+    sessao.commit()
+    return res

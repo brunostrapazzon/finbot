@@ -1,0 +1,144 @@
+from datetime import date
+
+import pytest
+from sqlalchemy import select
+
+from finbot.db.models import Categoria, RegraCategorizacao, Transacao
+from finbot.ingest.classificar import normalizar_estabelecimento
+from finbot.ingest.pipeline import ingerir
+from finbot.sources.base import TransacaoNormalizada
+
+
+def tn(desc, valor, dia=10, fonte="ofx", id_externo=None, **kw):
+    return TransacaoNormalizada(
+        fonte=fonte,
+        id_externo=id_externo or f"{fonte}-{desc}-{dia}-{valor}",
+        data=date(2026, 11, dia),
+        valor=valor,
+        descricao=desc,
+        conta="corrente",
+        **kw,
+    )
+
+
+def _get(sessao, tid):
+    return sessao.get(Transacao, tid)
+
+
+@pytest.fixture
+def delivery(sessao):
+    cat = Categoria(nome="Delivery")
+    sessao.add(cat)
+    sessao.flush()
+    sessao.add(RegraCategorizacao(padrao="IFOOD", categoria_id=cat.id))
+    sessao.commit()
+    return cat
+
+
+def test_reingestao_nao_duplica(sessao):
+    lista = [tn("UBER TRIP", -1890), tn("MERCADO BOM", -15000, dia=11)]
+    r1 = ingerir(sessao, lista)
+    r2 = ingerir(sessao, lista)
+    assert len(r1.novas) == 2
+    assert r2.novas == [] and r2.repetidas == 2
+    assert len(sessao.scalars(select(Transacao)).all()) == 2
+
+
+def test_mesmo_id_repetido_no_mesmo_lote(sessao):
+    r = ingerir(sessao, [tn("UBER", -100, id_externo="X"), tn("UBER", -100, id_externo="X")])
+    assert len(r.novas) == 1 and r.repetidas == 1
+
+
+def test_fatura_nao_e_gasto(sessao):
+    r = ingerir(sessao, [tn("PAGAMENTO FATURA INTER", -150000)])
+    t = _get(sessao, r.novas[0])
+    assert t.tipo == "pagamento_fatura"
+    assert r.sem_categoria == []
+
+
+def test_regra_de_tipo_vence(sessao):
+    sessao.add(RegraCategorizacao(padrao="FULANO DA SILVA", tipo="transferencia_interna"))
+    sessao.commit()
+    r = ingerir(sessao, [tn("PIX ENVIADO FULANO DA SILVA", -50000)])
+    assert _get(sessao, r.novas[0]).tipo == "transferencia_interna"
+    assert r.sem_categoria == []
+
+
+def test_dica_de_tipo_do_adaptador(sessao):
+    r = ingerir(sessao, [tn("PAG BOLETO", -1000, dica_tipo="pagamento_fatura")])
+    assert _get(sessao, r.novas[0]).tipo == "pagamento_fatura"
+
+
+def test_sinal_define_gasto_ou_receita(sessao):
+    r = ingerir(sessao, [tn("UBER", -1890), tn("SALARIO EMPRESA", 500000)])
+    assert [_get(sessao, i).tipo for i in r.novas] == ["gasto", "receita"]
+
+
+def test_gasto_com_regra_recebe_categoria(sessao, delivery):
+    r = ingerir(sessao, [tn("IFD*IFOOD SAO PAULO", -4500)])
+    assert _get(sessao, r.novas[0]).categoria_id == delivery.id
+    assert r.sem_categoria == []
+
+
+def test_estorno_herda_categoria_do_estabelecimento(sessao, delivery):
+    r = ingerir(sessao, [tn("ESTORNO IFOOD", 3200)])
+    t = _get(sessao, r.novas[0])
+    assert t.tipo == "receita" and t.categoria_id == delivery.id
+
+
+def test_estorno_sem_regra_vai_para_pergunta(sessao):
+    r = ingerir(sessao, [tn("ESTORNO LOJA X", 3200)])
+    assert r.sem_categoria == r.novas
+
+
+def test_salario_sem_categoria_nao_gera_pergunta(sessao):
+    r = ingerir(sessao, [tn("SALARIO EMPRESA", 500000)])
+    assert r.sem_categoria == []
+
+
+def test_dica_do_pluggy_nao_vira_categoria(sessao):
+    r = ingerir(sessao, [tn("PADARIA X", -900, fonte="pluggy", dica_categoria="Food")])
+    t = _get(sessao, r.novas[0])
+    assert t.categoria_id is None and t.dica_categoria == "Food"
+    assert r.sem_categoria == r.novas
+
+
+def test_manual_e_pluggy_mesma_compra_vira_suspeita(sessao):
+    r1 = ingerir(sessao, [tn("ALMOCO RESTAURANTE X", -3200, fonte="manual")])
+    r2 = ingerir(sessao, [tn("RESTAURANTE X", -3200, dia=11, fonte="pluggy")])
+    assert r2.suspeitas == r2.novas
+    assert _get(sessao, r2.novas[0]).suspeita_de == r1.novas[0]
+    assert r2.sem_categoria == []
+
+
+def test_valor_diferente_nao_e_suspeita(sessao):
+    ingerir(sessao, [tn("RESTAURANTE X", -3200, fonte="manual")])
+    r = ingerir(sessao, [tn("RESTAURANTE X", -3300, fonte="pluggy")])
+    assert r.suspeitas == []
+
+
+def test_mesma_fonte_nao_e_suspeita(sessao):
+    ingerir(sessao, [tn("UBER", -1890, id_externo="a")])
+    r = ingerir(sessao, [tn("UBER", -1890, id_externo="b")])
+    assert r.suspeitas == []
+
+
+def test_data_a_dois_dias_nao_e_suspeita(sessao):
+    ingerir(sessao, [tn("RESTAURANTE X", -3200, dia=10, fonte="manual")])
+    r = ingerir(sessao, [tn("RESTAURANTE X", -3200, dia=12, fonte="pluggy")])
+    assert r.suspeitas == []
+
+
+@pytest.mark.parametrize(
+    "bruto,esperado",
+    [
+        ("COMPRA NO CREDITO MAGAZINE LUIZA 03/12", "MAGAZINE LUIZA"),
+        ("IFD*IFOOD SAO PAULO", "IFOOD SAO PAULO"),
+        ("Pix enviado - Fulano da Silva", "FULANO DA SILVA"),
+        ("Padaria São João", "PADARIA SAO JOAO"),
+        ("ESTORNO IFOOD", "IFOOD"),
+        ("UBER *TRIP 12345678", "UBER TRIP"),
+    ],
+)
+def test_normalizar_estabelecimento(bruto, esperado):
+    assert normalizar_estabelecimento(bruto) == esperado
