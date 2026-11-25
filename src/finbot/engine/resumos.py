@@ -47,7 +47,7 @@ def _sem_categoria(sessao: Session, periodo: dict) -> list[dict]:
     return [{"data": d.isoformat(), "estabelecimento": e, "valor": -v} for d, e, v in linhas]
 
 
-def _fato_limite(lim: dict) -> str:
+def fato_limite(lim: dict) -> str:
     base = (
         f"{lim['categoria']}: {formatar(lim['gasto'])} de {formatar(lim['limite'])} ({lim['pct']}%)"
     )
@@ -94,7 +94,7 @@ def montar_resumo(
         "total": total,
         "alertas": alertas,
     }
-    fatos = [_fato_limite(a) for a in alertas]
+    fatos = [fato_limite(a) for a in alertas]
 
     if tipo == "diario":
         r["maiores"] = c.maiores_gastos(sessao, pid, hoje, n=3)
