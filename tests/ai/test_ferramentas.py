@@ -74,3 +74,19 @@ def test_argumento_desconhecido_e_ignorado_e_faltando_vira_erro(sessao, base):
 def test_ferramenta_desconhecida(sessao, base):
     r = executar(sessao, ChamadaFerramenta("1", "apagar_tudo", {}), HOJE)
     assert r["erro"] == "ferramenta_desconhecida"
+
+
+def test_argumento_de_tipo_errado_nao_quebra(sessao, base):
+    for args in (
+        {"periodo_id": "mes_atual", "categoria": ["Mercado"]},
+        {"periodo_id": "mes_atual", "estabelecimento": 3},
+        {"periodo_id": 202611},
+    ):
+        r = executar(sessao, ChamadaFerramenta("1", "gasto_total", args), HOJE)
+        assert r["erro"] == "argumentos_invalidos"
+    r = executar(
+        sessao,
+        ChamadaFerramenta("1", "maiores_gastos", {"periodo_id": "mes_atual", "n": "cinco"}),
+        HOJE,
+    )
+    assert r["erro"] == "argumentos_invalidos"

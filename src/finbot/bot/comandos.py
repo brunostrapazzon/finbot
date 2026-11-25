@@ -1,7 +1,5 @@
 """Comandos do usuário e texto livre (lançamento manual ou pergunta)."""
 
-from html import escape
-
 from sqlalchemy import select
 from telegram import Update
 from telegram.ext import Application, ContextTypes
@@ -19,6 +17,9 @@ from finbot.sources.manual import ErroLancamento, parse_lancamento
 TEXTO_AJUDA = (
     "O que eu faço:\n"
     "• Registro gastos: mande 'almoço 32', 'uber 18,90 ontem' ou 'tv 1200 em 12x'\n"
+    "• /desfazer: apaga o último lançamento manual\n"
+    "• /pendentes: gastos que ainda estão sem categoria\n"
+    "• /sincronizar: busca agora as transações do banco\n"
     "• /resumo dia|semana|mes: resumo do período atual\n"
     "• /categoria nova Nome · /categorias\n"
     "• /limite Categoria 800 · /limite Categoria remover\n"
@@ -172,7 +173,7 @@ async def resumo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 def _confirmacao(itens) -> str:
     t = itens[0]
-    desc = escape(t.descricao)
+    desc = t.descricao  # resposta em texto puro: sem escape HTML
     if len(itens) == 1:
         return f"Anotado: {desc} {formatar(-t.valor)} em {t.data:%d/%m}."
     return f"Anotado: {desc} em {len(itens)}x de {formatar(-t.valor)}, a partir de {t.data:%d/%m}."

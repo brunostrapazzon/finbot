@@ -54,3 +54,18 @@ async def test_ia_recebe_so_agregados(sessao, base):
     enviado = json.dumps(p.recebido[0][1])
     assert "sem_categoria_lista" not in enviado
     assert "PADARIA" not in enviado
+
+
+async def test_redacao_com_conselho_cai_no_template(sessao, base):
+    resumo = _resumo(sessao)
+    p = Roteiro(_txt("Saídas de R$ 712,90. Você deveria investir o saldo."))
+    assert await redigir(CadeiaLLM([p]), resumo) == renderizar_template(resumo)
+
+
+def test_detector_de_conselho():
+    from finbot.ai.checagem import tem_conselho
+
+    assert tem_conselho("Sugiro reduzir o mercado")
+    assert tem_conselho("considere investir")
+    assert not tem_conselho("Mercado: R$ 640,00 de R$ 800,00 (80%).")
+    assert not tem_conselho("Delivery caiu 55% em relação ao mês anterior.")
