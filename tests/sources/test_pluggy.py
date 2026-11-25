@@ -154,3 +154,106 @@ async def test_conta_nao_guarda_cpf_nem_numero(sessao):
     await _sync(sessao)
     contas = set(sessao.scalars(select(Transacao.conta)))
     assert contas == {"corrente", "cartao"}
+
+
+def _fix_com(conta, tid, **mudancas):
+    fix = copy.deepcopy(FIX)
+    tx = next(t for t in fix["transactions"][conta] if t["id"] == tid)
+    for k, v in mudancas.items():
+        if v is None:
+            tx.pop(k, None)
+        else:
+            tx[k] = v
+    return fix
+
+
+def _sem(conta, tid):
+    fix = copy.deepcopy(FIX)
+    fix["transactions"][conta] = [t for t in fix["transactions"][conta] if t["id"] != tid]
+    return fix
+
+
+def _por_id(sessao, tid):
+    return sessao.scalar(select(Transacao).where(Transacao.id_externo == tid))
+
+
+async def test_pendente_confirmada_com_outro_id_e_valor_diferente_nao_duplica(sessao):
+    await _sync(sessao)
+    fix = _fix_com("conta-cartao", "cr-3", id="cr-3-final", status="POSTED", amount=43.1)
+    await _sync(sessao, fix)
+    assert _total(sessao) == 6
+    t = _por_id(sessao, "cr-3-final")
+    assert (t.valor, t.pendente) == (-4310, False)
+
+
+async def test_pendente_confirmada_com_mesmo_id_atualiza_valor(sessao):
+    await _sync(sessao)
+    assert _por_id(sessao, "cr-3").pendente is True
+    await _sync(sessao, _fix_com("conta-cartao", "cr-3", status="POSTED", amount=43.1))
+    t = _por_id(sessao, "cr-3")
+    assert (t.valor, t.pendente) == (-4310, False)
+
+
+async def test_pendente_cancelada_some_do_banco(sessao):
+    await _sync(sessao)
+    await _sync(sessao, _sem("conta-cartao", "cr-3"))
+    assert _por_id(sessao, "cr-3") is None and _total(sessao) == 5
+
+
+async def test_postada_que_some_da_api_fica(sessao):
+    await _sync(sessao)
+    await _sync(sessao, _sem("conta-corrente", "cc-1"))
+    assert _por_id(sessao, "cc-1") is not None
+
+
+def test_credito_no_cartao_sem_operation_type_e_pagamento_de_fatura():
+    tx = dict(_tx("conta-cartao", "cr-5"))
+    tx.pop("operationType")
+    assert converter(tx, CARTAO, HOJE).dica_tipo == "pagamento_fatura"
+
+
+def test_estorno_no_cartao_continua_receita():
+    tx = {
+        "id": "e",
+        "description": "Estorno Loja Ficticia",
+        "amount": -30,
+        "type": "CREDIT",
+        "date": "2026-11-12T03:00:00.000Z",
+        "status": "POSTED",
+        "operationType": "ESTORNO",
+    }
+    t = converter(tx, CARTAO, HOJE)
+    assert t.dica_tipo is None and t.valor == 3000
+
+
+async def test_janela_cobre_o_periodo_desde_o_ultimo_sync(sessao):
+    from datetime import timedelta
+
+    from finbot.db.session import get_config
+
+    get_config(sessao).ultimo_sync = HOJE - timedelta(days=20)
+    sessao.commit()
+    with respx.mock(assert_all_called=False) as router:
+        _mock_api(router)
+        async with httpx.AsyncClient() as http:
+            await sincronizar(sessao, ClientePluggy("id", "s", http), "item-ficticio", HOJE)
+        pedidos = [c.request for c in router.calls if c.request.url.path == "/v2/transactions"]
+    desde = min(date.fromisoformat(r.url.params["dateFrom"]) for r in pedidos)
+    assert desde <= HOJE - timedelta(days=22)
+    assert get_config(sessao).ultimo_sync == HOJE
+
+
+async def test_janela_tem_teto_de_90_dias(sessao):
+    from datetime import timedelta
+
+    from finbot.db.session import get_config
+
+    get_config(sessao).ultimo_sync = HOJE - timedelta(days=400)
+    sessao.commit()
+    with respx.mock(assert_all_called=False) as router:
+        _mock_api(router)
+        async with httpx.AsyncClient() as http:
+            await sincronizar(sessao, ClientePluggy("id", "s", http), "item-ficticio", HOJE)
+        pedidos = [c.request for c in router.calls if c.request.url.path == "/v2/transactions"]
+    desde = min(date.fromisoformat(r.url.params["dateFrom"]) for r in pedidos)
+    assert desde >= HOJE - timedelta(days=93)
