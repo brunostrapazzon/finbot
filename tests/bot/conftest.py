@@ -17,6 +17,7 @@ _ids = itertools.count(1)
 class FakeRequest(BaseRequest):
     def __init__(self):
         self.chamadas: list[tuple[str, dict]] = []
+        self.arquivos: dict[str, bytes] = {}
 
     async def initialize(self):
         pass
@@ -29,6 +30,9 @@ class FakeRequest(BaseRequest):
         return 5
 
     async def do_request(self, url, method, request_data=None, *args, **kwargs):
+        for caminho, conteudo in self.arquivos.items():
+            if url.endswith(caminho):
+                return 200, conteudo
         endpoint = url.rsplit("/", 1)[-1]
         dados = request_data.parameters if request_data else {}
         self.chamadas.append((endpoint, dados))
@@ -41,6 +45,9 @@ class FakeRequest(BaseRequest):
                 "chat": {"id": dados.get("chat_id", CHAT_OK), "type": "private"},
                 "text": dados.get("text", ""),
             }
+        elif endpoint == "getFile":
+            fid = dados["file_id"]
+            res = {"file_id": fid, "file_unique_id": fid, "file_path": f"documents/{fid}"}
         else:
             res = True
         return 200, json.dumps({"ok": True, "result": res}).encode()
@@ -50,6 +57,24 @@ class FakeRequest(BaseRequest):
 
     def ultimo(self, endpoint="sendMessage") -> dict:
         return [d for e, d in self.chamadas if e == endpoint][-1]
+
+    def botoes_de(self, dados: dict) -> list[tuple[str, str]]:
+        markup = dados.get("reply_markup")
+        if isinstance(markup, str):
+            markup = json.loads(markup)
+        if not markup:
+            return []
+        return [(b["text"], b["callback_data"]) for ln in markup["inline_keyboard"] for b in ln]
+
+    def botoes(self, endpoint="sendMessage") -> list[tuple[str, str]]:
+        """(texto, callback_data) dos botões da última mensagem."""
+        return self.botoes_de(self.ultimo(endpoint))
+
+    def mensagem_com(self, trecho: str) -> dict:
+        return next(d for e, d in self.chamadas if e == "sendMessage" and trecho in d["text"])
+
+    def limpar(self):
+        self.chamadas.clear()
 
 
 @pytest.fixture
@@ -75,17 +100,33 @@ def _chat(chat_id, tipo="private"):
     return {"id": chat_id, "type": tipo, "first_name": "B"}
 
 
-def msg(app, texto, chat_id=CHAT_OK, tipo="private", **extra):
+def _de(chat_id):
+    return {"id": chat_id, "is_bot": False, "first_name": "B"}
+
+
+def msg(app, texto, chat_id=CHAT_OK, tipo="private"):
     m = {
         "message_id": next(_ids),
         "date": 0,
         "chat": _chat(chat_id, tipo),
-        "from": {"id": chat_id, "is_bot": False, "first_name": "B"},
+        "from": _de(chat_id),
         "text": texto,
-        **extra,
     }
     if texto.startswith("/"):
         m["entities"] = [{"type": "bot_command", "offset": 0, "length": len(texto.split()[0])}]
+    return Update.de_json({"update_id": next(_ids), "message": m}, app.bot)
+
+
+def documento(app, nome, conteudo: bytes, chat_id=CHAT_OK):
+    fid = f"f{next(_ids)}"
+    app.fake.arquivos[f"documents/{fid}"] = conteudo
+    m = {
+        "message_id": next(_ids),
+        "date": 0,
+        "chat": _chat(chat_id),
+        "from": _de(chat_id),
+        "document": {"file_id": fid, "file_unique_id": fid, "file_name": nome},
+    }
     return Update.de_json({"update_id": next(_ids), "message": m}, app.bot)
 
 
@@ -96,7 +137,7 @@ def clique(app, dados, chat_id=CHAT_OK):
             "callback_query": {
                 "id": str(next(_ids)),
                 "chat_instance": "x",
-                "from": {"id": chat_id, "is_bot": False, "first_name": "B"},
+                "from": _de(chat_id),
                 "data": dados,
                 "message": {
                     "message_id": next(_ids),

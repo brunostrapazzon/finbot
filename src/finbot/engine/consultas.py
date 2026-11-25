@@ -37,7 +37,7 @@ def _periodo(iv: Intervalo) -> dict:
     }
 
 
-def _categoria(sessao: Session, nome: str) -> Categoria:
+def buscar_categoria(sessao: Session, nome: str) -> Categoria:
     cat = sessao.scalar(select(Categoria).where(Categoria.nome == nome.strip()))
     if cat is None:
         existentes = sorted(sessao.scalars(select(Categoria.nome)).all())
@@ -76,7 +76,7 @@ def gasto_total(
     iv = _intervalo(sessao, periodo_id, hoje)
     filtros = []
     if categoria:
-        filtros.append(Transacao.categoria_id == _categoria(sessao, categoria).id)
+        filtros.append(Transacao.categoria_id == buscar_categoria(sessao, categoria).id)
     if estabelecimento:
         alvo = normalizar_estabelecimento(estabelecimento)
         filtros.append(Transacao.estabelecimento.contains(alvo))
@@ -119,7 +119,7 @@ def comparar_periodos(
     iv_ant = anterior(iv, ciclo_de(get_config(sessao)))
     filtros = []
     if categoria:
-        filtros.append(Transacao.categoria_id == _categoria(sessao, categoria).id)
+        filtros.append(Transacao.categoria_id == buscar_categoria(sessao, categoria).id)
     atual, ant = _soma_gasto(sessao, iv, *filtros), _soma_gasto(sessao, iv_ant, *filtros)
     cat_atual, _ = _por_categoria(sessao, iv)
     cat_ant, _ = _por_categoria(sessao, iv_ant)
