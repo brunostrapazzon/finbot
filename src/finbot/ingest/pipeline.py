@@ -19,7 +19,7 @@ class ResultadoIngestao:
     sem_categoria: list[int] = field(default_factory=list)
 
 
-def _precisa_categoria(tx: Transacao) -> bool:
+def precisa_categoria(tx: Transacao) -> bool:
     if tx.categoria_id is not None or tx.suspeita_de is not None:
         return False
     return tx.tipo == "gasto" or (tx.tipo == "receita" and eh_estorno(tx.descricao))
@@ -62,7 +62,7 @@ def ingerir(sessao: Session, itens: Iterable[TransacaoNormalizada]) -> Resultado
         res.novas.append(tx.id)
         if tx.suspeita_de is not None:
             res.suspeitas.append(tx.id)
-        if _precisa_categoria(tx):
+        if precisa_categoria(tx):
             res.sem_categoria.append(tx.id)
     sessao.commit()
     return res

@@ -57,7 +57,7 @@ def _fato_limite(lim: dict) -> str:
     return base + f" com {d} {'dia' if d == 1 else 'dias'} para acabar o mês."
 
 
-def _fato_meta(m: dict) -> str:
+def fato_meta(m: dict) -> str:
     nome = f"Meta '{m['descricao']}'"
     if m["tipo"] == "economia":
         return f"{nome}: atingida." if m["atingida"] else f"{nome}: faltam {formatar(m['faltam'])}."
@@ -77,8 +77,11 @@ def _fatos_variacao(comparacao: dict, tipo: TipoResumo) -> list[str]:
     return fatos
 
 
-def montar_resumo(sessao: Session, tipo: TipoResumo, hoje: date) -> dict:
-    pid = PERIODO_DO_RESUMO[tipo]
+def montar_resumo(
+    sessao: Session, tipo: TipoResumo, hoje: date, periodo_id: str | None = None
+) -> dict:
+    """Sem periodo_id, cobre o último período fechado (ontem, semana/mês anterior)."""
+    pid = periodo_id or PERIODO_DO_RESUMO[tipo]
     alerta_pct = get_config(sessao).alerta_pct
     total = c.gasto_total(sessao, pid, hoje)
     periodo = total["periodo"]
@@ -104,7 +107,7 @@ def montar_resumo(sessao: Session, tipo: TipoResumo, hoje: date) -> dict:
         r["entradas_saidas"] = c.entradas_saidas(sessao, pid, hoje)
         r["metas"] = c.status_metas(sessao, pid, hoje)
         r["sem_categoria_lista"] = _sem_categoria(sessao, periodo)
-        fatos += [_fato_meta(m) for m in r["metas"]]
+        fatos += [fato_meta(m) for m in r["metas"]]
     r["fatos"] = fatos
     return r
 

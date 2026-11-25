@@ -1,9 +1,17 @@
 from sqlalchemy.orm import Session, sessionmaker
-from telegram.ext import Application, CommandHandler
+from telegram.ext import (
+    Application,
+    CallbackQueryHandler,
+    CommandHandler,
+    MessageHandler,
+    filters,
+)
 from telegram.request import BaseRequest
 
+from finbot.bot import comandos
 from finbot.bot.auth import handler_allowlist
-from finbot.bot.comandos import ajuda
+from finbot.bot.categorizacao import ao_escolher_categoria, ao_resolver_duplicado
+from finbot.bot.importar import importar, receber_documento
 from finbot.bot.onboarding import handler_onboarding
 from finbot.config import Settings
 
@@ -20,5 +28,19 @@ def montar_app(
 
     app.add_handler(handler_allowlist(settings.telegram_chat_id), group=-1)
     app.add_handler(handler_onboarding())
-    app.add_handler(CommandHandler("ajuda", ajuda))
+    for nome, fn in [
+        ("ajuda", comandos.ajuda),
+        ("categoria", comandos.categoria),
+        ("categorias", comandos.categorias),
+        ("limite", comandos.limite),
+        ("meta", comandos.meta),
+        ("metas", comandos.metas),
+        ("resumo", comandos.resumo),
+        ("importar", importar),
+    ]:
+        app.add_handler(CommandHandler(nome, fn))
+    app.add_handler(CallbackQueryHandler(ao_escolher_categoria, pattern=r"^cat:"))
+    app.add_handler(CallbackQueryHandler(ao_resolver_duplicado, pattern=r"^dup:"))
+    app.add_handler(MessageHandler(filters.Document.ALL, receber_documento))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, comandos.texto_livre))
     return app
