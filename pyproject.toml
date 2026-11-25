@@ -34,7 +34,10 @@ dev = [
 testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-filterwarnings = ["ignore::DeprecationWarning:ofxparse.*"]
+filterwarnings = [
+    "ignore::DeprecationWarning:ofxparse.*",
+    "ignore:.*per_message=False.*:telegram.warnings.PTBUserWarning",
+]
 
 [tool.ruff]
 line-length = 100
