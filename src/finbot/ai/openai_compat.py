@@ -64,14 +64,22 @@ def _args(texto: str | None) -> dict:
 
 
 class ProvedorOpenAICompat:
-    def __init__(self, nome: str, base_url: str, api_key: str, modelo: str, http_client=None):
+    def __init__(
+        self,
+        nome: str,
+        base_url: str,
+        api_key: str,
+        modelo: str,
+        http_client=None,
+        timeout: float = TIMEOUT_S,
+    ):
         self.nome = nome
         self.modelo = modelo
         self._cliente = openai.AsyncOpenAI(
             base_url=base_url,
             api_key=api_key,
             max_retries=0,
-            timeout=TIMEOUT_S,
+            timeout=timeout,
             http_client=http_client,
         )
 

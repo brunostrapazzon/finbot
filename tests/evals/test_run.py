@@ -135,7 +135,7 @@ async def test_main_sai_com_1_abaixo_do_limite(tmp_path, monkeypatch):
     import evals.run as er
 
     monkeypatch.setattr(er, "carregar_casos", lambda: CASOS)
-    monkeypatch.setattr(er, "provedor_de", lambda nome, modelo: Fake(acertar=False))
+    monkeypatch.setattr(er, "provedor_de", lambda nome, modelo, timeout: Fake(acertar=False))
     codigo = await er.principal(
         ["--provider", "groq", "--min-acerto", "0.8", "--saida", str(tmp_path)]
     )
@@ -148,5 +148,28 @@ async def test_main_sai_com_0_acima_do_limite(tmp_path, monkeypatch, acertar, es
     import evals.run as er
 
     monkeypatch.setattr(er, "carregar_casos", lambda: CASOS[:1])
-    monkeypatch.setattr(er, "provedor_de", lambda nome, modelo: Fake(acertar=acertar))
+    monkeypatch.setattr(er, "provedor_de", lambda nome, modelo, timeout: Fake(acertar=acertar))
     assert await er.principal(["--provider", "groq", "--saida", str(tmp_path)]) == esperado
+
+
+async def test_main_repassa_timeout_ao_provedor(tmp_path, monkeypatch):
+    import evals.run as er
+
+    recebido = {}
+
+    def falso(nome, modelo, timeout):
+        recebido["timeout"] = timeout
+        return Fake()
+
+    monkeypatch.setattr(er, "carregar_casos", lambda: CASOS[:1])
+    monkeypatch.setattr(er, "provedor_de", falso)
+    await er.principal(["--provider", "ollama", "--timeout", "180", "--saida", str(tmp_path)])
+    assert recebido["timeout"] == 180.0
+
+
+def test_provedores_aceitam_timeout():
+    from finbot.ai.claude import ProvedorClaude
+    from finbot.ai.openai_compat import ProvedorOpenAICompat
+
+    assert ProvedorClaude("k", "m", timeout=99)._cliente.timeout == 99
+    assert ProvedorOpenAICompat("o", "http://x/v1", "k", "m", timeout=99)._cliente.timeout == 99

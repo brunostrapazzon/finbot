@@ -4,7 +4,7 @@ import logging
 
 from finbot.ai.claude import ProvedorClaude
 from finbot.ai.openai_compat import ProvedorOpenAICompat
-from finbot.ai.provider import ErroProvedor, Ferramenta, LLMProvider, RespostaLLM
+from finbot.ai.provider import TIMEOUT_S, ErroProvedor, Ferramenta, LLMProvider, RespostaLLM
 from finbot.config import Settings
 
 log = logging.getLogger("finbot.llm")
@@ -37,13 +37,17 @@ def _segredo(v) -> str | None:
     return v.get_secret_value() if v is not None else None
 
 
-def _provedor(nome: str, s: Settings) -> LLMProvider | None:
+def _provedor(nome: str, s: Settings, timeout: float = TIMEOUT_S) -> LLMProvider | None:
     if nome == "claude" and s.anthropic_api_key:
-        return ProvedorClaude(_segredo(s.anthropic_api_key), s.claude_model)
+        return ProvedorClaude(_segredo(s.anthropic_api_key), s.claude_model, timeout=timeout)
     if nome == "groq" and s.groq_api_key and s.groq_model:
-        return ProvedorOpenAICompat("groq", GROQ_URL, _segredo(s.groq_api_key), s.groq_model)
+        return ProvedorOpenAICompat(
+            "groq", GROQ_URL, _segredo(s.groq_api_key), s.groq_model, timeout=timeout
+        )
     if nome == "ollama" and s.ollama_model:
-        return ProvedorOpenAICompat("ollama", s.ollama_url, "ollama", s.ollama_model)
+        return ProvedorOpenAICompat(
+            "ollama", s.ollama_url, "ollama", s.ollama_model, timeout=timeout
+        )
     return None
 
 
