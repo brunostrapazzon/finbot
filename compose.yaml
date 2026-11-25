@@ -1,0 +1,13 @@
+services:
+  finbot:
+    build: .
+    env_file: .env
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+    # Sem "ports": o bot usa long polling e não recebe conexões.
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
