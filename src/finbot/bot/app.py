@@ -9,6 +9,7 @@ from telegram.ext import (
 from telegram.request import BaseRequest
 
 from finbot.bot import comandos
+from finbot.bot.agenda import agendar, alertar, ao_iniciar
 from finbot.bot.auth import handler_allowlist
 from finbot.bot.categorizacao import ao_escolher_categoria, ao_resolver_duplicado
 from finbot.bot.importar import importar, receber_documento
@@ -19,12 +20,18 @@ from finbot.config import Settings
 def montar_app(
     settings: Settings, db: sessionmaker[Session], request: BaseRequest | None = None
 ) -> Application:
-    builder = Application.builder().token(settings.telegram_token.get_secret_value())
+    builder = (
+        Application.builder()
+        .token(settings.telegram_token.get_secret_value())
+        .post_init(ao_iniciar)
+    )
     if request is not None:
         builder = builder.request(request).get_updates_request(request).updater(None)
     app = builder.build()
     app.bot_data["db"] = db
     app.bot_data["settings"] = settings
+    app.bot_data["reagendar"] = agendar
+    app.bot_data["apos_ingestao"] = alertar
 
     app.add_handler(handler_allowlist(settings.telegram_chat_id), group=-1)
     app.add_handler(handler_onboarding())
