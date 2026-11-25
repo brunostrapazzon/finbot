@@ -46,7 +46,13 @@ python -m uv run python -m evals.run --provider groq
 
 Cada execução grava `evals/resultados/AAAA-MM-DD-<provedor>.md`. O comando sai com código 1 se o acerto de ferramenta ficar abaixo de `--min-acerto`, o que permite usá-lo no CI.
 
-<!-- EVALS -->
+**Most recent result** ([evals/resultados/2026-11-25-ollama.md](evals/resultados/2026-11-25-ollama.md)):
+
+| Provider | Correct tool | Correct arguments | Correct refusals | Average / p95 latency | Errors |
+|---|---|---|---|---|---|
+| Ollama `qwen3:14b` (local PC) | 90% | 87% | 88% | 58 s / 130 s | 3% (timeout) |
+
+Claude and Groq haven't been measured yet: that needs API keys.
 
 ## Rodar localmente
 
