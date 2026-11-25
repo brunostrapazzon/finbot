@@ -26,11 +26,11 @@ BETA_FALLBACK = "server-side-fallback-2026-07-01"
 class ProvedorClaude:
     nome = "claude"
 
-    def __init__(self, api_key: str, modelo: str, http_client=None):
+    def __init__(self, api_key: str, modelo: str, http_client=None, timeout: float = TIMEOUT_S):
         self.modelo = modelo
         # Sem retry no SDK: quem trata falha é a cadeia (cai para o próximo provedor).
         self._cliente = anthropic.AsyncAnthropic(
-            api_key=api_key, max_retries=0, timeout=TIMEOUT_S, http_client=http_client
+            api_key=api_key, max_retries=0, timeout=timeout, http_client=http_client
         )
 
     async def gerar(

@@ -177,12 +177,12 @@ def tabela_markdown(
     return "\n".join(linhas) + "\n"
 
 
-def provedor_de(nome: str, modelo: str | None):
+def provedor_de(nome: str, modelo: str | None, timeout: float):
     s = EvalSettings()
     if modelo:
         campo = {"claude": "claude_model", "groq": "groq_model", "ollama": "ollama_model"}[nome]
         setattr(s, campo, modelo)
-    p = _provedor(nome, s)
+    p = _provedor(nome, s, timeout=timeout)
     if p is None:
         raise SystemExit(f"Provedor {nome} sem key/modelo configurado no .env.")
     return p
@@ -194,10 +194,13 @@ async def principal(argv: list[str] | None = None) -> int:
     ap.add_argument("--modelo")
     ap.add_argument("--min-acerto", type=float, default=0.8)
     ap.add_argument("--saida", default=str(PASTA / "resultados"))
+    ap.add_argument(
+        "--timeout", type=float, default=120.0, help="segundos por pergunta (modelo local é lento)"
+    )
     a = ap.parse_args(argv)
 
     casos = carregar_casos()
-    provedor = provedor_de(a.provider, a.modelo)
+    provedor = provedor_de(a.provider, a.modelo, a.timeout)
     engine = criar_engine("sqlite:///:memory:")
     init_db(engine)
     with sessionmaker_para(engine)() as s:
@@ -211,7 +214,7 @@ async def principal(argv: list[str] | None = None) -> int:
     )
     print(
         f"{a.provider}: ferramenta {_pct(m['acerto_ferramenta'])}, "
-        f"argumentos {_pct(m['acerto_argumentos'])} → {destino}"
+        f"argumentos {_pct(m['acerto_argumentos'])} -> {destino}"
     )
     return 1 if m["acerto_ferramenta"] < a.min_acerto else 0
 
