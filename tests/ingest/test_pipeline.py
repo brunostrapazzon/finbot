@@ -142,3 +142,24 @@ def test_data_a_dois_dias_nao_e_suspeita(sessao):
 )
 def test_normalizar_estabelecimento(bruto, esperado):
     assert normalizar_estabelecimento(bruto) == esperado
+
+
+def test_duas_compras_iguais_viram_duas_suspeitas_distintas(sessao):
+    o = ingerir(
+        sessao,
+        [tn("CAFE CENTRAL", -500, id_externo="o1"), tn("CAFE CENTRAL", -500, id_externo="o2")],
+    )
+    p = ingerir(
+        sessao,
+        [
+            tn("CAFE CENTRAL", -500, fonte="pluggy", id_externo="p1"),
+            tn("CAFE CENTRAL", -500, fonte="pluggy", id_externo="p2"),
+        ],
+    )
+    assert [_get(sessao, i).suspeita_de for i in p.novas] == o.novas
+
+
+def test_suspeita_pega_a_data_mais_proxima(sessao):
+    p = ingerir(sessao, [tn("CAFE", -500, dia=d, fonte="pluggy") for d in (10, 11, 12)])
+    o = ingerir(sessao, [tn("CAFE", -500, dia=d) for d in (10, 11, 12)])
+    assert [_get(sessao, i).suspeita_de for i in o.novas] == p.novas

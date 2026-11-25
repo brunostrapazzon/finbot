@@ -16,6 +16,29 @@ _PADRAO = re.compile(
     re.IGNORECASE,
 )
 MAX_PARCELAS = 48
+# Começos de pergunta: "quanto gastei no dia 15" não é um gasto de R$ 15,00.
+PALAVRAS_PERGUNTA = {
+    "quanto",
+    "quanta",
+    "quantos",
+    "quantas",
+    "qual",
+    "quais",
+    "como",
+    "quando",
+    "onde",
+    "por",
+    "tô",
+    "to",
+    "estou",
+    "gastei",
+    "gastos",
+    "total",
+    "mostra",
+    "me",
+    "e",
+}
+_ANO = re.compile(r"^(19|20)\d{2}$")
 
 
 @dataclass
@@ -40,9 +63,15 @@ def _data(quando: str | None, hoje: date) -> date:
 
 
 def parse_lancamento(texto: str, hoje: date) -> list[TransacaoNormalizada] | ErroLancamento:
-    m = _PADRAO.match(texto.strip())
+    uso = ErroLancamento("Use: descrição valor [em Nx] [ontem|DD/MM]. Ex.: almoço 32")
+    t = texto.strip()
+    if "?" in t:
+        return uso
+    m = _PADRAO.match(t)
     if not m or not re.search(r"[^\W\d_]", m["desc"]):
-        return ErroLancamento("Use: descrição valor [em Nx] [ontem|DD/MM]. Ex.: almoço 32")
+        return uso
+    if m["desc"].split()[0].lower() in PALAVRAS_PERGUNTA or _ANO.match(m["valor"]):
+        return uso
     try:
         total = parse_valor(m["valor"])
         data = _data(m["quando"], hoje)
@@ -53,13 +82,14 @@ def parse_lancamento(texto: str, hoje: date) -> list[TransacaoNormalizada] | Err
         return ErroLancamento(f"número de parcelas precisa ser de 1 a {MAX_PARCELAS}")
 
     base = total // n
+    lote = uuid.uuid4().hex
     itens = []
     for i in range(n):
         valor = base if i < n - 1 else total - base * (n - 1)
         itens.append(
             TransacaoNormalizada(
                 fonte="manual",
-                id_externo=uuid.uuid4().hex,
+                id_externo=f"{lote}-{i + 1}",
                 data=_soma_meses(data, i),
                 valor=-valor,
                 descricao=m["desc"],

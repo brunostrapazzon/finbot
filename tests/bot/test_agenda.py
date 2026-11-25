@@ -174,3 +174,26 @@ async def test_mensal_so_envia_no_inicio_do_ciclo(bot_app, db):
     with db() as s:
         assert s.scalar(select(func.count()).select_from(ResumoEnviado)) == 1
         assert s.scalar(select(ResumoEnviado.periodo_id)) == "mes:2026-10"
+
+
+async def test_pendente_que_falha_nao_derruba_o_inicio(bot_app, db, monkeypatch, caplog):
+    import finbot.bot.agenda as ag
+
+    async def falha(*a):
+        raise RuntimeError("Telegram fora com dado sensivel 640")
+
+    _config(db, resumo_diario="08:00")
+    monkeypatch.setattr(ag, "enviar_resumo", falha)
+    assert await ag.enviar_pendentes(bot_app, datetime(2026, 11, 25, 10, 0, tzinfo=TZ)) == []
+    assert "RuntimeError" in caplog.text and "640" not in caplog.text
+
+
+async def test_erro_global_loga_so_o_tipo(bot_app, caplog):
+    from finbot.bot.app import erro_global
+
+    class Ctx:
+        error = ValueError("descricao CAFE CENTRAL R$ 5,00")
+
+    await erro_global(None, Ctx())
+    assert "ValueError" in caplog.text and "CAFE" not in caplog.text
+    assert erro_global in bot_app.error_handlers

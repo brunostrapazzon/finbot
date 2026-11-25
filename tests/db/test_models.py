@@ -44,3 +44,12 @@ def test_nome_de_categoria_unico_sem_diferenciar_maiusculas(sessao):
     sessao.add(Categoria(nome="mercado"))
     with pytest.raises(IntegrityError):
         sessao.commit()
+
+
+def test_erro_de_banco_nao_expoe_valores(sessao):
+    sessao.add(_tx("ofx", "SEGREDO-ID"))
+    sessao.commit()
+    sessao.add(_tx("ofx", "SEGREDO-ID"))
+    with pytest.raises(IntegrityError) as e:
+        sessao.commit()
+    assert "SEGREDO-ID" not in str(e.value) and "ALMOCO" not in str(e.value)

@@ -5,7 +5,8 @@ Quem decide é o usuário. Cada escolha de categoria vira uma regra para o estab
 
 from html import escape
 
-from sqlalchemy import select, update
+from sqlalchemy import select
+from sqlalchemy import update as sql_update
 from sqlalchemy.orm import Session
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import Application, ContextTypes
@@ -121,7 +122,7 @@ def _pendentes(estab: str):
 def aplicar_categoria(sessao: Session, estab: str, categoria_id: int) -> int:
     _upsert_regra(sessao, estab, categoria_id=categoria_id, tipo=None)
     n = sessao.execute(
-        update(Transacao).where(*_pendentes(estab)).values(categoria_id=categoria_id)
+        sql_update(Transacao).where(*_pendentes(estab)).values(categoria_id=categoria_id)
     ).rowcount
     sessao.commit()
     return n
@@ -130,7 +131,7 @@ def aplicar_categoria(sessao: Session, estab: str, categoria_id: int) -> int:
 def marcar_transferencia(sessao: Session, estab: str) -> int:
     _upsert_regra(sessao, estab, categoria_id=None, tipo="transferencia_interna")
     n = sessao.execute(
-        update(Transacao).where(*_pendentes(estab)).values(tipo="transferencia_interna")
+        sql_update(Transacao).where(*_pendentes(estab)).values(tipo="transferencia_interna")
     ).rowcount
     sessao.commit()
     return n
@@ -202,6 +203,11 @@ async def ao_resolver_duplicado(update: Update, context: ContextTypes.DEFAULT_TY
                 ::-1
             ]
             manter.suspeita_de = None
+            s.execute(
+                sql_update(Transacao)
+                .where(Transacao.suspeita_de == apagar.id, Transacao.id != manter.id)
+                .values(suspeita_de=manter.id)
+            )
             s.delete(apagar)
             s.commit()
             restante = manter

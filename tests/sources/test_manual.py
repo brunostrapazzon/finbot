@@ -16,7 +16,7 @@ def test_simples():
         "manual",
         "dinheiro",
     )
-    assert len(t.id_externo) == 32
+    assert len(t.id_externo.split("-")[0]) == 32
 
 
 def test_ontem_com_centavos():
@@ -63,3 +63,24 @@ def test_parcela_no_dia_31_ajusta_para_o_fim_do_mes():
 @pytest.mark.parametrize("texto", ["32", "almoço", "", "almoço abc", "tv 100 em 0x", "x 10 31/02"])
 def test_invalido(texto):
     assert isinstance(parse_lancamento(texto, HOJE), ErroLancamento)
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "quanto gastei no dia 15",
+        "gastos de 2025",
+        "quanto gastei em novembro de 2025",
+        "qual meu gasto com uber 30",
+        "uber 30?",
+        "show 2026",
+    ],
+)
+def test_pergunta_ou_ano_nao_vira_lancamento(texto):
+    assert isinstance(parse_lancamento(texto, HOJE), ErroLancamento)
+
+
+def test_parcelas_compartilham_o_lote():
+    ts = parse_lancamento("tv 1200 em 12x", HOJE)
+    lotes = {t.id_externo.split("-")[0] for t in ts}
+    assert len(lotes) == 1

@@ -67,3 +67,14 @@ def test_valores_monetarios_formata_inteiros():
         formatar(123456),
         formatar(3200),
     }
+
+
+def test_lista_sem_categoria_tem_teto_para_caber_no_telegram():
+    from finbot.ai.template import MAX_SEM_CATEGORIA, bloco_sem_categoria
+
+    itens = [
+        {"data": "2026-11-01", "estabelecimento": f"LOJA {i}", "valor": 100} for i in range(50)
+    ]
+    linhas = bloco_sem_categoria({"sem_categoria_lista": itens})
+    assert len([x for x in linhas if x.startswith("•")]) == MAX_SEM_CATEGORIA
+    assert linhas[-1] == f"… e mais {50 - MAX_SEM_CATEGORIA}. Veja e categorize em /categorias."
