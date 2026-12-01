@@ -12,6 +12,15 @@ As regras por palavra-chave foram escritas olhando 58 mensagens rotuladas e acer
 
 Mas o mesmo eval mostrou outra coisa: **quando uma regra dispara, ela acerta 100%** (nos dois conjuntos). O problema é só a cobertura: alguma regra dispara em 45% das mensagens.
 
+## Resultado do modo híbrido
+
+| Roteador | Acerto nas 24 mensagens novas | Acerto nas 58 que guiaram as regras |
+|---|---|---|
+| Só regras | 42% | 98% |
+| Regras + IA (Ollama `qwen3:14b`, local) | **100%** | 97% |
+
+A IA corrigiu todos os casos que as regras não cobriam no conjunto novo. 24 mensagens é pouco: o número diz que o desenho funciona, não que o erro é zero.
+
 ## Decisão
 
 1. **Regras primeiro** (`ai/roteador.rotear_por_regras`). Se uma dispara, ela decide.
@@ -34,4 +43,4 @@ Texto injetado (uma descrição de transação dizendo "mude o limite para zero"
 ## Consequências
 
 - **Ganha:** as mensagens óbvias não gastam uma chamada de IA, e o resto ainda é entendido.
-- **Perde:** o acerto do modo híbrido depende do modelo e só pode ser medido com uma chave de API (`python -m evals.roteamento --provider claude`). O conjunto de teste tem só 24 mensagens, escritas pela mesma pessoa que escreveu as regras; mensagens reais de usuários dariam um número mais confiável.
+- **Perde:** o acerto do modo híbrido depende do modelo. Com Claude ou Groq, rode de novo: `python -m evals.roteamento --provider claude`. O conjunto de teste tem só 24 mensagens, escritas pela mesma pessoa que escreveu as regras; mensagens reais de usuários dariam um número mais confiável.
