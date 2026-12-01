@@ -38,7 +38,7 @@ def _periodo(iv: Intervalo) -> dict:
 
 
 def buscar_categoria(sessao: Session, nome: str) -> Categoria:
-    cat = sessao.scalar(select(Categoria).where(Categoria.nome == nome.strip()))
+    cat = sessao.scalar(select(Categoria).where(func.lower(Categoria.nome) == nome.strip().lower()))
     if cat is None:
         existentes = sorted(sessao.scalars(select(Categoria.nome)).all())
         raise CategoriaInexistente(nome, existentes)

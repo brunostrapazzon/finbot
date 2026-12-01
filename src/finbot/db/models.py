@@ -15,7 +15,7 @@ class Categoria(Base):
     __tablename__ = "categorias"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    nome: Mapped[str] = mapped_column(String(collation="NOCASE"), unique=True)
+    nome: Mapped[str] = mapped_column(String(60))
     limite_mensal: Mapped[int | None]
     ativa: Mapped[bool] = mapped_column(default=True)
 
@@ -89,3 +89,7 @@ class ResumoEnviado(Base):
     tipo: Mapped[str]
     periodo_id: Mapped[str]
     enviado_em: Mapped[datetime] = mapped_column(server_default=func.current_timestamp())
+
+
+# Nome de categoria é único sem diferenciar maiúsculas, em SQLite e em PostgreSQL.
+Index("uq_categorias_nome_lower", func.lower(Categoria.nome), unique=True)

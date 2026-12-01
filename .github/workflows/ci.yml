@@ -30,6 +30,36 @@ jobs:
       - name: Pytest
         run: uv run pytest -q
 
+  postgres:
+    name: testes no PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+        env:
+          POSTGRES_USER: finbot
+          POSTGRES_PASSWORD: finbot-ci # só para o banco descartável do CI
+          POSTGRES_DB: finbot_teste
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U finbot"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://finbot:finbot-ci@localhost:5432/finbot_teste
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - name: Instalar dependências
+        run: uv sync --frozen
+      - name: Migrations no PostgreSQL
+        run: DATABASE_URL="$TEST_DATABASE_URL" uv run alembic upgrade head
+      - name: Pytest no PostgreSQL
+        run: uv run pytest -q
+
   segredos:
     name: varredura de segredos
     runs-on: ubuntu-latest
