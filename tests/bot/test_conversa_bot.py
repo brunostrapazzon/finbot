@@ -112,3 +112,18 @@ async def test_pedido_de_mudanca_com_numero_nao_vira_lancamento(bot_app, engine)
     await bot_app.process_update(msg(bot_app, "coloca o limite de mercado em 900"))
     with sessionmaker_para(engine)() as s:
         assert s.scalar(select(func.count()).select_from(Transacao)) == 0
+
+
+async def test_acoes_lista_pendentes_com_botoes(bot_app, engine):
+    from finbot.acoes import propor_limite
+    from finbot.db.session import sessionmaker_para
+
+    await bot_app.process_update(msg(bot_app, "/acoes"))
+    assert _envios(bot_app)[-1]["text"] == "Nenhuma ação esperando confirmação."
+    await _categoria_mercado(bot_app)
+    with sessionmaker_para(engine)() as s:
+        propor_limite(s, "Mercado", 90000, origem="mcp")
+    await bot_app.process_update(msg(bot_app, "/acoes"))
+    ultima = _envios(bot_app)[-1]
+    assert ultima["text"].startswith("Proposta (mcp): definir o limite mensal de Mercado")
+    assert [t for t, _ in bot_app.fake.botoes_de(ultima)] == ["Confirmar", "Cancelar"]

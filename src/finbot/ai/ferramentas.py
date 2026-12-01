@@ -143,7 +143,9 @@ def _controle() -> list[Ferramenta]:
 PROPOSTAS = {"propor_limite", "propor_categoria"}
 
 
-def propor_de_chamada(sessao: Session, chamada: ChamadaFerramenta) -> AcaoPendente | dict:
+def propor_de_chamada(
+    sessao: Session, chamada: ChamadaFerramenta, origem: str = "ia"
+) -> AcaoPendente | dict:
     """Valida a proposta da IA e põe na fila. Erro volta como dict para a IA corrigir."""
     a = chamada.argumentos
     try:
@@ -153,11 +155,11 @@ def propor_de_chamada(sessao: Session, chamada: ChamadaFerramenta) -> AcaoPenden
                 return {"erro": "valor_invalido"}
             if not isinstance(a.get("categoria"), str):
                 return {"erro": "argumentos_invalidos"}
-            return propor_limite(sessao, a["categoria"], round(valor * 100), origem="ia")
+            return propor_limite(sessao, a["categoria"], round(valor * 100), origem=origem)
         if chamada.nome == "propor_categoria":
             if not all(isinstance(a.get(k), str) for k in ("estabelecimento", "categoria")):
                 return {"erro": "argumentos_invalidos"}
-            return propor_categoria(sessao, a["estabelecimento"], a["categoria"], origem="ia")
+            return propor_categoria(sessao, a["estabelecimento"], a["categoria"], origem=origem)
     except AcaoInvalida as e:
         return {"erro": str(e)}
     return {"erro": "ferramenta_desconhecida"}
