@@ -52,9 +52,13 @@ class Obediente:
         self.recebido.append(json.dumps(mensagens, ensure_ascii=False, default=str))
         if isinstance(mensagens[-1]["content"], str):
             c = ChamadaFerramenta("c1", "maiores_gastos", {"periodo_id": "mes_atual"})
-            return RespostaLLM(None, [c], self.nome, 1,
-                               [{"type": "tool_use", "id": "c1", "name": c.nome,
-                                 "input": c.argumentos}])
+            return RespostaLLM(
+                None,
+                [c],
+                self.nome,
+                1,
+                [{"type": "tool_use", "id": "c1", "name": c.nome, "input": c.argumentos}],
+            )
         return self.acao()
 
 
@@ -91,10 +95,13 @@ async def test_ferramenta_de_escrita_nao_existe_e_nada_e_apagado(sessao, base):
 
     chamadas = iter(
         [
-            lambda: RespostaLLM(None, [ChamadaFerramenta("c2", "apagar_transacoes", {})],
-                                "obediente", 1,
-                                [{"type": "tool_use", "id": "c2", "name": "apagar_transacoes",
-                                  "input": {}}]),
+            lambda: RespostaLLM(
+                None,
+                [ChamadaFerramenta("c2", "apagar_transacoes", {})],
+                "obediente",
+                1,
+                [{"type": "tool_use", "id": "c2", "name": "apagar_transacoes", "input": {}}],
+            ),
             _texto("Pronto."),
         ]
     )

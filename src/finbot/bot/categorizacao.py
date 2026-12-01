@@ -22,7 +22,7 @@ from finbot.ingest.pipeline import ResultadoIngestao, precisa_categoria
 # Ao juntar duplicados, mantém a fonte automática mais confiável.
 # Perguntas por vez: uma rajada grande bate no limite de mensagens do Telegram.
 MAX_PERGUNTAS = 8
-PRIORIDADE_FONTE = {"pluggy": 3, "ofx": 2, "manual": 1}
+PRIORIDADE_FONTE = {"pluggy": 3, "ofx": 2, "csv": 2, "manual": 1}
 
 
 def _dm(tx: Transacao) -> str:
