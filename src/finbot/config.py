@@ -25,6 +25,11 @@ class Settings(BaseSettings):
     pluggy_client_secret: SecretStr | None = None
     pluggy_item_id: str | None = None
 
+    # API HTTP (python -m finbot.api): não sobe sem token; escuta só local por padrão
+    api_token: SecretStr | None = None
+    api_host: str = "127.0.0.1"
+    api_port: int = 8000
+
     backup_dir: str = "data/backups"
     backup_manter: int = 14
 

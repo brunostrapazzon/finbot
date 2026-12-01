@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.14",
     "anthropic>=2.14.0",
+    "fastapi>=0.120",
     "httpx>=0.28.1",
     "ofxparse>=0.21",
     "openai>=3.59.0",
@@ -16,10 +17,12 @@ dependencies = [
     "scikit-learn>=1.6",
     "sqlalchemy>=2",
     "sqlglot>=26",
+    "uvicorn>=0.35",
 ]
 
 [project.scripts]
 finbot = "finbot.__main__:main"
+finbot-api = "finbot.api:main"
 
 [build-system]
 requires = ["uv_build>=0.13.10,<0.14.0"]
