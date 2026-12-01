@@ -112,3 +112,24 @@ def test_resumo_para_ia_so_tem_inteiros_que_nao_sao_dinheiro(sessao, base):
 
     visitar(valores_em_reais(montar_resumo(sessao, "mensal", date(2026, 12, 2))))
     assert inteiros <= {"qtd", "pct", "dias_restantes"}
+
+
+def test_fato_fora_do_padrao_esconde_nome_de_pessoa():
+    from finbot.engine.resumos import fato_fora_do_padrao
+
+    loja = {"estabelecimento": "POSTO ESTRELA", "valor": 90000, "referencia": 14000}
+    assert fato_fora_do_padrao({**loja, "pessoa": False}) == (
+        "Fora do padrão: POSTO ESTRELA, R$ 900,00 (referência R$ 140,00)."
+    )
+    pix = {"estabelecimento": "MARIA SOUZA", "valor": 500000, "referencia": 30000}
+    assert "MARIA" not in fato_fora_do_padrao({**pix, "pessoa": True})
+
+
+def test_resumo_mensal_avisa_gasto_fora_do_padrao(sessao):
+    from finbot.seed import popular
+
+    popular(sessao, date(2026, 11, 25))
+    r = montar_resumo(sessao, "mensal", date(2026, 11, 25), periodo_id="mes:2026-10")
+    assert any(a["estabelecimento"] == "POSTO ESTRELA" for a in r["fora_do_padrao"])
+    assert any(f.startswith("Fora do padrão: POSTO ESTRELA, R$ 900,00") for f in r["fatos"])
+    assert "id" not in r["fora_do_padrao"][0]
