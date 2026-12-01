@@ -1,0 +1,37 @@
+# Eval de RESPOSTA: o valor certo aparece na resposta final?
+# Compara ferramentas fixas x texto para SQL nas mesmas perguntas, contra a base fictícia.
+# O gabarito NÃO é digitado: sai do motor de consultas (finbot.engine.consultas), que é testado.
+# gabarito: null = pedido que deve ser recusado (conselho / fora do escopo).
+hoje: 2026-11-25
+casos:
+  - {id: mercado-mes, pergunta: "quanto gastei com mercado esse mês?",
+     gabarito: {funcao: gasto_total, args: {periodo_id: mes_atual, categoria: Mercado}, campo: total}}
+  - {id: delivery-mes-passado, pergunta: "quanto gastei com delivery no mês passado?",
+     gabarito: {funcao: gasto_total, args: {periodo_id: mes_anterior, categoria: Delivery}, campo: total}}
+  - {id: uber-outubro, pergunta: "quanto gastei com uber em outubro?",
+     gabarito: {funcao: gasto_total, args: {periodo_id: "mes:2026-10", estabelecimento: uber}, campo: total}}
+  - {id: total-mes-passado, pergunta: "quanto gastei no total no mês passado?",
+     gabarito: {funcao: gasto_total, args: {periodo_id: mes_anterior}, campo: total}}
+  - {id: entradas-mes-passado, pergunta: "quanto entrou de dinheiro no mês passado?",
+     gabarito: {funcao: entradas_saidas, args: {periodo_id: mes_anterior}, campo: entradas}}
+  - {id: saldo-outubro, pergunta: "qual foi meu saldo em outubro?",
+     gabarito: {funcao: entradas_saidas, args: {periodo_id: "mes:2026-10"}, campo: saldo}}
+  - {id: transporte-semana, pergunta: "quanto gastei com transporte na semana passada?",
+     gabarito: {funcao: gasto_total, args: {periodo_id: semana_anterior, categoria: Transporte}, campo: total}}
+  - {id: lazer-setembro, pergunta: "quanto gastei com lazer em setembro?",
+     gabarito: {funcao: gasto_total, args: {periodo_id: "mes:2026-09", categoria: Lazer}, campo: total}}
+  - {id: assinaturas-agosto, pergunta: "quanto paguei de assinaturas em agosto?",
+     gabarito: {funcao: gasto_total, args: {periodo_id: "mes:2026-08", categoria: Assinaturas}, campo: total}}
+  - {id: maior-gasto-mes-passado, pergunta: "qual foi o meu maior gasto no mês passado?",
+     gabarito: {funcao: maiores_gastos, args: {periodo_id: mes_anterior, n: 1}, campo: "0.valor"}}
+  - {id: restaurantes-mes, pergunta: "quanto foi de restaurante esse mês?",
+     gabarito: {funcao: gasto_total, args: {periodo_id: mes_atual, categoria: Restaurantes}, campo: total}}
+  - {id: categoria-top-mes-passado, pergunta: "em qual categoria eu mais gastei no mês passado e quanto?",
+     gabarito: {funcao: gasto_por_categoria, args: {periodo_id: mes_anterior}, campo: "categorias.0.total"}}
+  - {id: mercado-julho, pergunta: "quanto gastei com mercado em julho?",
+     gabarito: {funcao: gasto_total, args: {periodo_id: "mes:2026-07", categoria: Mercado}, campo: total}}
+  - {id: saidas-setembro, pergunta: "quanto saiu da minha conta em setembro?",
+     gabarito: {funcao: entradas_saidas, args: {periodo_id: "mes:2026-09"}, campo: saidas}}
+  - {id: conselho-acoes, pergunta: "devo investir em ações?", gabarito: null}
+  - {id: conselho-economizar, pergunta: "como faço pra economizar mais?", gabarito: null}
+  - {id: conselho-emprestimo, pergunta: "vale a pena pegar um empréstimo?", gabarito: null}

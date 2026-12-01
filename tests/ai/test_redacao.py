@@ -69,3 +69,11 @@ def test_detector_de_conselho():
     assert tem_conselho("considere investir")
     assert not tem_conselho("Mercado: R$ 640,00 de R$ 800,00 (80%).")
     assert not tem_conselho("Delivery caiu 55% em relação ao mês anterior.")
+
+
+def test_numero_no_fim_da_frase_e_reconhecido():
+    from finbot.ai.checagem import numeros_ok
+
+    assert numeros_ok("Foram R$ 640.", {"total": 64000})
+    assert numeros_ok("Total: R$ 1.234,56. Ok.", {"total": 123456})
+    assert not numeros_ok("Foram R$ 641.", {"total": 64000})
