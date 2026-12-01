@@ -33,6 +33,9 @@ class RespostaLLM:
     latencia_ms: int
     # blocos do assistente no formato interno, para devolver no histórico sem alterar
     conteudo: list[dict] = field(default_factory=list)
+    # uso informado pelo provedor (0 quando ele não informa): base para medir custo
+    tokens_entrada: int = 0
+    tokens_saida: int = 0
 
 
 class ErroProvedor(Exception):

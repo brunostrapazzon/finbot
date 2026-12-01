@@ -34,6 +34,8 @@ jobs:
         run: uv run python -m evals.anomalias --min-f1 0.9 --saida "$RUNNER_TEMP/evals"
       - name: Eval do roteador (só regras)
         run: uv run python -m evals.roteamento --min-precisao-regras 0.95 --saida "$RUNNER_TEMP/evals"
+      - name: Eval de categorização (só regras)
+        run: uv run python -m evals.categorizacao --min-acuracia-regras 0.9 --saida "$RUNNER_TEMP/evals"
       - name: Eval de previsão do saldo
         run: uv run python -m evals.previsao --saida "$RUNNER_TEMP/evals"
 

@@ -34,7 +34,7 @@ def _msg_claude(content, stop="tool_use"):
         "content": content,
         "stop_reason": stop,
         "stop_sequence": None,
-        "usage": {"input_tokens": 1, "output_tokens": 1},
+        "usage": {"input_tokens": 120, "output_tokens": 15},
     }
 
 
@@ -61,6 +61,7 @@ async def test_claude_converte_tool_use_e_preserva_conteudo():
     r = await _claude(handler).gerar("sistema", MSGS, FERR)
     assert r.chamadas == [ChamadaFerramenta("tu_1", "gasto_total", {"periodo_id": "mes_atual"})]
     assert r.provedor == "claude" and r.texto is None
+    assert (r.tokens_entrada, r.tokens_saida) == (120, 15)
     assert [b["type"] for b in r.conteudo] == ["thinking", "tool_use"]
     assert enviado["model"] == "claude-opus-5-5"
     assert enviado["system"] == "sistema"
@@ -120,6 +121,7 @@ def _resp_openai(message):
         "created": 0,
         "model": "m",
         "choices": [{"index": 0, "finish_reason": "tool_calls", "message": message}],
+        "usage": {"prompt_tokens": 90, "completion_tokens": 12, "total_tokens": 102},
     }
 
 
@@ -151,6 +153,7 @@ async def test_openai_compat_converte_tool_call_para_chamada_ferramenta():
     r = await _groq(handler).gerar("sistema", MSGS, FERR)
     assert r.chamadas == [ChamadaFerramenta("call_1", "gasto_total", {"periodo_id": "mes_atual"})]
     assert r.provedor == "groq"
+    assert (r.tokens_entrada, r.tokens_saida) == (90, 12)
     assert r.conteudo == [
         {
             "type": "tool_use",

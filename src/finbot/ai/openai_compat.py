@@ -124,4 +124,13 @@ class ProvedorOpenAICompat:
             {"type": "tool_use", "id": c.id, "name": c.nome, "input": c.argumentos}
             for c in chamadas
         ]
-        return RespostaLLM(msg.content or None, chamadas, self.nome, latencia, conteudo)
+        uso = getattr(resp, "usage", None)
+        return RespostaLLM(
+            msg.content or None,
+            chamadas,
+            self.nome,
+            latencia,
+            conteudo,
+            tokens_entrada=int(getattr(uso, "prompt_tokens", 0) or 0),
+            tokens_saida=int(getattr(uso, "completion_tokens", 0) or 0),
+        )

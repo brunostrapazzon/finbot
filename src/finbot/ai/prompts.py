@@ -16,12 +16,14 @@ def versao(texto: str) -> str:
 
 def versoes() -> dict[str, str]:
     # Import local: evita ciclo entre este módulo e os que definem os prompts.
+    from finbot.ai.categorizar import SISTEMA_CATEGORIA
     from finbot.ai.conversa import SISTEMA_CONVERSA, SISTEMA_PLANEJAMENTO
     from finbot.ai.redacao import SISTEMA_RESUMO
     from finbot.ai.roteador import SISTEMA_ROTEADOR
     from finbot.ai.texto_sql import SISTEMA_SQL
 
     return {
+        "categorizacao": versao(SISTEMA_CATEGORIA),
         "conversa": versao(SISTEMA_CONVERSA),
         "planejamento": versao(SISTEMA_PLANEJAMENTO),
         "resumo": versao(SISTEMA_RESUMO),

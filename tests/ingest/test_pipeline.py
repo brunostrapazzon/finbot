@@ -190,3 +190,20 @@ def test_ingestao_marca_pix_para_pessoa(sessao):
         ],
     )
     assert [_get(sessao, i).pessoa for i in r.novas] == [True, False, False]
+
+
+def test_palavra_chave_vira_so_sugestao_e_so_com_categoria_do_usuario(sessao):
+    sessao.add(Categoria(nome="transporte"))
+    sessao.commit()
+    res = ingerir(sessao, [tn("UBER *TRIP", -1890), tn("NETFLIX.COM", -3990)])
+    uber, netflix = (_get(sessao, i) for i in res.novas)
+    assert uber.dica_categoria == "transporte"  # com a grafia do usuário
+    assert uber.categoria_id is None and uber.id in res.sem_categoria  # o usuário decide
+    assert netflix.dica_categoria is None  # não há categoria Assinaturas
+
+
+def test_dica_do_banco_vence_a_palavra_chave(sessao):
+    sessao.add(Categoria(nome="Transporte"))
+    sessao.commit()
+    res = ingerir(sessao, [tn("UBER *TRIP", -1890, dica_categoria="Viagens")])
+    assert _get(sessao, res.novas[0]).dica_categoria == "Viagens"
