@@ -6,7 +6,9 @@ import re
 from finbot.dinheiro import formatar, parse_valor
 from finbot.engine.resumos import valores_monetarios
 
-_REAIS = re.compile(r"R\$\s?(\d[\d.]*(?:,\d{1,2})?)")
+# "1.234,56", "640,00" ou "640". O ponto só conta como milhar se vier seguido de 3 dígitos:
+# em "Foram R$ 640." o ponto é o fim da frase.
+_REAIS = re.compile(r"R\$\s?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:,\d{1,2})?)")
 
 
 def numeros_ok(texto: str, *fontes) -> bool:
