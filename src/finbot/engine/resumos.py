@@ -23,7 +23,7 @@ VARIACAO_RELEVANTE_PCT = 20
 
 
 def _qtd_transacoes(sessao: Session, periodo: dict) -> int:
-    return sessao.scalar(
+    return sessao.scalar(  # type: ignore[return-value]  # count() nunca e None
         select(func.count()).where(
             Transacao.data >= date.fromisoformat(periodo["inicio"]),
             Transacao.data <= date.fromisoformat(periodo["ate"]),

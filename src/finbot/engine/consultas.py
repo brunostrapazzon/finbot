@@ -163,13 +163,14 @@ def status_limites(sessao: Session, periodo_id: str, hoje: date) -> list[dict]:
     ).all()
     resultado = []
     for cat in cats:
+        limite = cat.limite_mensal or 0  # a consulta ja filtra limite nao nulo
         gasto = max(0, totais.get(cat.nome, 0))
         resultado.append(
             {
                 "categoria": cat.nome,
                 "gasto": gasto,
                 "limite": cat.limite_mensal,
-                "pct": gasto * 100 // cat.limite_mensal,
+                "pct": gasto * 100 // limite if limite else 0,
                 "dias_restantes": dias_restantes(iv, hoje),
             }
         )
@@ -187,8 +188,9 @@ def _entradas_saidas(sessao: Session, iv: Intervalo) -> dict:
             _no_periodo(iv), Transacao.tipo == "receita", Transacao.categoria_id.is_(None)
         )
     )
+    entradas = int(entradas or 0)
     saidas = _soma_gasto(sessao, iv)
-    return {"entradas": int(entradas), "saidas": saidas, "saldo": int(entradas) - saidas}
+    return {"entradas": entradas, "saidas": saidas, "saldo": entradas - saidas}
 
 
 def status_metas(sessao: Session, periodo_id: str, hoje: date) -> list[dict]:

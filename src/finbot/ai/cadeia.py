@@ -1,6 +1,9 @@
 """Cadeia de fallback: tenta os provedores na ordem do .env (ex.: claude, groq)."""
 
 import logging
+from typing import Protocol
+
+from pydantic import SecretStr
 
 from finbot.ai.claude import ProvedorClaude
 from finbot.ai.openai_compat import ProvedorOpenAICompat
@@ -33,16 +36,25 @@ class CadeiaLLM:
         raise SemProvedor
 
 
-def _segredo(v) -> str | None:
-    return v.get_secret_value() if v is not None else None
+class ConfigIA(Protocol):
+    """O que _provedor le das configuracoes (Settings do bot ou EvalSettings dos evals)."""
+
+    anthropic_api_key: SecretStr | None
+    claude_model: str
+    groq_api_key: SecretStr | None
+    groq_model: str | None
+    ollama_url: str
+    ollama_model: str | None
 
 
-def _provedor(nome: str, s: Settings, timeout: float = TIMEOUT_S) -> LLMProvider | None:
+def _provedor(nome: str, s: ConfigIA, timeout: float = TIMEOUT_S) -> LLMProvider | None:
     if nome == "claude" and s.anthropic_api_key:
-        return ProvedorClaude(_segredo(s.anthropic_api_key), s.claude_model, timeout=timeout)
+        return ProvedorClaude(
+            s.anthropic_api_key.get_secret_value(), s.claude_model, timeout=timeout
+        )
     if nome == "groq" and s.groq_api_key and s.groq_model:
         return ProvedorOpenAICompat(
-            "groq", GROQ_URL, _segredo(s.groq_api_key), s.groq_model, timeout=timeout
+            "groq", GROQ_URL, s.groq_api_key.get_secret_value(), s.groq_model, timeout=timeout
         )
     if nome == "ollama" and s.ollama_model:
         return ProvedorOpenAICompat(

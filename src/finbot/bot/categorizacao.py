@@ -5,13 +5,16 @@ Quem decide é o usuário. Cada escolha de categoria vira uma regra para o estab
 
 import re
 from html import escape
+from typing import Any, cast
 
 from sqlalchemy import select
 from sqlalchemy import update as sql_update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import Application, ContextTypes
 
+from finbot.bot.tg import callback, dados_callback, dados_usuario, mensagem, texto
 from finbot.db.models import Categoria, RegraCategorizacao, Transacao
 from finbot.dinheiro import formatar
 from finbot.ingest.pipeline import ResultadoIngestao, precisa_categoria
@@ -95,7 +98,7 @@ async def pendentes(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     with context.bot_data["db"]() as s:
         ids = ids_sem_categoria(s)
     if not ids:
-        await update.effective_message.reply_text("Nada sem categoria. Tudo em dia.")
+        await mensagem(update).reply_text("Nada sem categoria. Tudo em dia.")
         return
     await perguntar_categorias(context.application, ids)
 
@@ -155,8 +158,11 @@ def _pendentes(estab: str):
 
 def aplicar_categoria(sessao: Session, estab: str, categoria_id: int) -> int:
     _upsert_regra(sessao, estab, categoria_id=categoria_id, tipo=None)
-    n = sessao.execute(
-        sql_update(Transacao).where(*_pendentes(estab)).values(categoria_id=categoria_id)
+    n = cast(
+        CursorResult[Any],
+        sessao.execute(
+            sql_update(Transacao).where(*_pendentes(estab)).values(categoria_id=categoria_id)
+        ),
     ).rowcount
     sessao.commit()
     return n
@@ -164,17 +170,20 @@ def aplicar_categoria(sessao: Session, estab: str, categoria_id: int) -> int:
 
 def marcar_transferencia(sessao: Session, estab: str) -> int:
     _upsert_regra(sessao, estab, categoria_id=None, tipo="transferencia_interna")
-    n = sessao.execute(
-        sql_update(Transacao).where(*_pendentes(estab)).values(tipo="transferencia_interna")
+    n = cast(
+        CursorResult[Any],
+        sessao.execute(
+            sql_update(Transacao).where(*_pendentes(estab)).values(tipo="transferencia_interna")
+        ),
     ).rowcount
     sessao.commit()
     return n
 
 
 async def ao_escolher_categoria(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    q = update.callback_query
+    q = callback(update)
     await q.answer()
-    _, tid, escolha = q.data.split(":", 2)
+    _, tid, escolha = dados_callback(q).split(":", 2)
     with context.bot_data["db"]() as s:
         tx = s.get(Transacao, int(tid))
         if tx is None:
@@ -185,7 +194,7 @@ async def ao_escolher_categoria(update: Update, context: ContextTypes.DEFAULT_TY
         if escolha == "pular":
             await q.edit_message_text(f"Ok, {nome} ficou sem categoria.")
         elif escolha == "nova":
-            context.user_data["nova_cat_para"] = tx.id
+            dados_usuario(context)["nova_cat_para"] = tx.id
             await q.edit_message_text(f"Qual o nome da nova categoria para {nome}?")
         elif escolha == "ti":
             n = marcar_transferencia(s, estab)
@@ -203,11 +212,11 @@ async def ao_escolher_categoria(update: Update, context: ContextTypes.DEFAULT_TY
 
 async def criar_categoria_pendente(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Resposta de texto depois do botão '+ Nova'."""
-    nome = update.message.text.strip()[:40]
+    nome = texto(update).strip()[:40]
     if not re.search(r"\w", nome):
-        await update.message.reply_text("Manda um nome com letras ou números para a categoria.")
+        await mensagem(update).reply_text("Manda um nome com letras ou números para a categoria.")
         return  # continua esperando o nome
-    tid = context.user_data.pop("nova_cat_para")
+    tid = dados_usuario(context).pop("nova_cat_para")
     with context.bot_data["db"]() as s:
         tx = s.get(Transacao, tid)
         cat = s.scalar(select(Categoria).where(Categoria.nome == nome))
@@ -217,18 +226,18 @@ async def criar_categoria_pendente(update: Update, context: ContextTypes.DEFAULT
             s.flush()
         if tx is None:
             s.commit()
-            await update.message.reply_text(f"Categoria criada: {cat.nome}.")
+            await mensagem(update).reply_text(f"Categoria criada: {cat.nome}.")
             return
         n = aplicar_categoria(s, tx.estabelecimento, cat.id)
-        await update.message.reply_text(
+        await mensagem(update).reply_text(
             f"Categoria criada: {cat.nome}. {tx.estabelecimento} → {cat.nome} ({_plural(n)})."
         )
 
 
 async def ao_resolver_duplicado(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    q = update.callback_query
+    q = callback(update)
     await q.answer()
-    _, tid, escolha = q.data.split(":", 2)
+    _, tid, escolha = dados_callback(q).split(":", 2)
     with context.bot_data["db"]() as s:
         tx = s.get(Transacao, int(tid))
         orig = s.get(Transacao, tx.suspeita_de) if tx and tx.suspeita_de else None

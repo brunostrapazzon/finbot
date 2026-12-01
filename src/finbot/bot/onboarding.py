@@ -14,6 +14,7 @@ from telegram.ext import (
 )
 from telegram.warnings import PTBUserWarning
 
+from finbot.bot.tg import callback, dados_callback, dados_usuario, mensagem, texto
 from finbot.db.session import get_config
 
 # O fluxo mistura botões e texto no mesmo chat de propósito (per_message=False).
@@ -34,14 +35,14 @@ def _hora(texto: str) -> str | None | bool:
 
 
 async def inicio(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    context.user_data["onb"] = {}
+    dados_usuario(context)["onb"] = {}
     teclado = InlineKeyboardMarkup(
         [
             [InlineKeyboardButton("Mês do calendário", callback_data="ciclo:calendario")],
             [InlineKeyboardButton("Começa num dia fixo", callback_data="ciclo:dia_fixo")],
         ]
     )
-    await update.effective_message.reply_text(
+    await mensagem(update).reply_text(
         "Vamos configurar. Como você quer contar o mês?\n"
         "Ex.: se o salário cai no dia 5, o mês pode ir do dia 5 ao dia 4.\n"
         "(/cancelar para sair)",
@@ -51,23 +52,23 @@ async def inicio(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
 
 
 async def escolher_ciclo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    q = update.callback_query
+    q = callback(update)
     await q.answer()
-    tipo = q.data.split(":", 1)[1]
-    context.user_data["onb"]["ciclo_tipo"] = tipo
+    tipo = dados_callback(q).split(":", 1)[1]
+    dados_usuario(context)["onb"]["ciclo_tipo"] = tipo
     if tipo == "dia_fixo":
         await q.edit_message_text("Em que dia o mês começa? (1 a 31)")
         return DIA
-    context.user_data["onb"]["ciclo_dia"] = 1
+    dados_usuario(context)["onb"]["ciclo_dia"] = 1
     return await _perguntar_semana(update)
 
 
 async def escolher_dia(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    t = update.message.text.strip()
+    t = texto(update).strip()
     if not t.isdigit() or not 1 <= int(t) <= 31:
-        await update.message.reply_text("Manda só o número do dia de 1 a 31.")
+        await mensagem(update).reply_text("Manda só o número do dia de 1 a 31.")
         return DIA
-    context.user_data["onb"]["ciclo_dia"] = int(t)
+    dados_usuario(context)["onb"]["ciclo_dia"] = int(t)
     return await _perguntar_semana(update)
 
 
@@ -80,39 +81,39 @@ async def _perguntar_semana(update: Update) -> int:
             ]
         ]
     )
-    await update.effective_chat.send_message("A semana começa em que dia?", reply_markup=teclado)
+    await mensagem(update).chat.send_message("A semana começa em que dia?", reply_markup=teclado)
     return SEMANA
 
 
 async def escolher_semana(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    q = update.callback_query
+    q = callback(update)
     await q.answer()
-    context.user_data["onb"]["semana_inicio"] = int(q.data.split(":", 1)[1])
+    dados_usuario(context)["onb"]["semana_inicio"] = int(dados_callback(q).split(":", 1)[1])
     await q.edit_message_text("Horário do resumo diário? (ex.: 08:00, ou 'desligado')")
     return DIARIO
 
 
 def _passo_horario(campo: str, proximo: int, pergunta: str):
     async def _h(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-        valor = _hora(update.message.text)
+        valor = _hora(texto(update))
         if valor is False:
-            await update.message.reply_text(
+            await mensagem(update).reply_text(
                 "Horário inválido. Use HH:MM (ex.: 08:00) ou 'desligado'."
             )
             return proximo - 1
-        context.user_data["onb"][campo] = valor
-        await update.message.reply_text(pergunta)
+        dados_usuario(context)["onb"][campo] = valor
+        await mensagem(update).reply_text(pergunta)
         return proximo
 
     return _h
 
 
 async def escolher_alerta(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    t = update.message.text.strip().rstrip("%")
+    t = texto(update).strip().rstrip("%")
     if not t.isdigit() or not 1 <= int(t) <= 100:
-        await update.message.reply_text("Manda um número de 1 a 100 (ex.: 80).")
+        await mensagem(update).reply_text("Manda um número de 1 a 100 (ex.: 80).")
         return ALERTA
-    dados = context.user_data.pop("onb")
+    dados = dados_usuario(context).pop("onb")
     with context.bot_data["db"]() as s:
         cfg = get_config(s)
         for k, v in dados.items():
@@ -123,15 +124,15 @@ async def escolher_alerta(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     reagendar = context.bot_data.get("reagendar")
     if reagendar:
         reagendar(context.application)
-    await update.message.reply_text(
+    await mensagem(update).reply_text(
         "Configuração salva. Crie categorias com /categoria nova Nome e veja tudo em /ajuda."
     )
     return ConversationHandler.END
 
 
 async def cancelar(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    context.user_data.pop("onb", None)
-    await update.effective_message.reply_text("Configuração cancelada. Nada foi alterado.")
+    dados_usuario(context).pop("onb", None)
+    await mensagem(update).reply_text("Configuração cancelada. Nada foi alterado.")
     return ConversationHandler.END
 
 

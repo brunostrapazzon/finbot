@@ -6,10 +6,11 @@ from telegram.ext import Application, ContextTypes
 
 from finbot.ai.template import renderizar_template
 from finbot.bot.categorizacao import criar_categoria_pendente, processar_resultado
+from finbot.bot.tg import dados_usuario, mensagem, texto
 from finbot.db.models import Categoria, Meta
 from finbot.dinheiro import formatar, parse_valor
 from finbot.engine import consultas
-from finbot.engine.resumos import fato_meta, montar_resumo
+from finbot.engine.resumos import TipoResumo, fato_meta, montar_resumo
 from finbot.ingest.pipeline import ingerir
 from finbot.relogio import hoje
 from finbot.sources.manual import ErroLancamento, parse_lancamento
@@ -29,7 +30,8 @@ TEXTO_AJUDA = (
     "• Perguntas: 'quanto gastei com mercado esse mês?'\n"
     "Não dou conselho financeiro: só mostro os números e as regras que você definiu."
 )
-RESUMOS = {
+
+RESUMOS: dict[str, tuple[TipoResumo, str]] = {
     "dia": ("diario", "dia_atual"),
     "semana": ("semanal", "semana_atual"),
     "mes": ("mensal", "mes_atual"),
@@ -38,11 +40,11 @@ RESUMOS = {
 
 
 async def ajuda(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
-    await update.effective_message.reply_text(TEXTO_AJUDA)
+    await mensagem(update).reply_text(TEXTO_AJUDA)
 
 
 async def _responder(update: Update, texto: str) -> None:
-    await update.effective_message.reply_text(texto)
+    await mensagem(update).reply_text(texto)
 
 
 def _sem_categoria_msg(e: consultas.CategoriaInexistente) -> str:
@@ -168,7 +170,7 @@ async def resumo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     with context.bot_data["db"]() as s:
         r = montar_resumo(s, tipo, hoje(), periodo_id=pid)
     texto = await texto_do_resumo(context.application, r)
-    await update.effective_message.reply_text(texto, parse_mode="HTML")
+    await mensagem(update).reply_text(texto, parse_mode="HTML")
 
 
 def _confirmacao(itens) -> str:
@@ -180,10 +182,10 @@ def _confirmacao(itens) -> str:
 
 
 async def texto_livre(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    if "nova_cat_para" in context.user_data:
+    if "nova_cat_para" in dados_usuario(context):
         await criar_categoria_pendente(update, context)
         return
-    itens = parse_lancamento(update.message.text, hoje())
+    itens = parse_lancamento(texto(update), hoje())
     if isinstance(itens, ErroLancamento):
         conversa = context.bot_data.get("conversa")
         if conversa:
