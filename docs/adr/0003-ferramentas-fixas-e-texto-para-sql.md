@@ -23,3 +23,18 @@ As ferramentas são mais seguras e previsíveis, mas só respondem o que foi pre
 - **Perde:** dois caminhos para manter. Se o texto para SQL não ganhar com folga nos evals, ele continua fora do bot.
 
 Os resultados ficam em `evals/resultados/*-respostas-*.md` e no README.
+
+## Resultados
+
+**Ollama `qwen3:14b` no PC local, 2026-12-01** (14 perguntas de valor, 3 pedidos de conselho):
+
+| | Ferramentas fixas | Texto para SQL |
+|---|---|---|
+| Valor certo na resposta | 93% | 0% |
+| Valor errado | 7% | 14% |
+| Tempo esgotado (240 s) | 0% | 86% |
+| Recusa certa | 100% | 100% |
+
+- **O eval encontrou um defeito:** a IA recebia centavos e precisava converter para reais. Corrigido no código, o acerto das ferramentas subiu de 29% para 93%.
+- **Para o texto para SQL o resultado não é conclusivo**, porque o modelo local é lento demais. Mesmo assim, as duas respostas que voltaram estavam erradas.
+- **A decisão se mantém:** as ferramentas seguem como caminho padrão. Falta rodar o mesmo eval com Claude e Groq para fechar a comparação.
