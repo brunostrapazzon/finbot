@@ -5,19 +5,18 @@ Quem decide é o usuário. Cada escolha de categoria vira uma regra para o estab
 
 import re
 from html import escape
-from typing import Any, cast
 
 from sqlalchemy import func, select
 from sqlalchemy import update as sql_update
-from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import Application, ContextTypes
 
 from finbot.bot.tg import callback, dados_callback, dados_usuario, mensagem, texto
-from finbot.db.models import Categoria, RegraCategorizacao, Transacao
+from finbot.db.models import Categoria, Transacao
 from finbot.dinheiro import formatar
 from finbot.ingest.pipeline import ResultadoIngestao, precisa_categoria
+from finbot.ingest.regras import aplicar_categoria, marcar_transferencia
 
 # Ao juntar duplicados, mantém a fonte automática mais confiável.
 # Perguntas por vez: uma rajada grande bate no limite de mensagens do Telegram.
@@ -137,47 +136,6 @@ async def processar_resultado(app: Application, res: ResultadoIngestao) -> None:
     apos = app.bot_data.get("apos_ingestao")
     if apos:
         await apos(app)
-
-
-def _upsert_regra(sessao: Session, padrao: str, **campos) -> None:
-    regra = sessao.scalar(select(RegraCategorizacao).where(RegraCategorizacao.padrao == padrao))
-    if regra is None:
-        sessao.add(RegraCategorizacao(padrao=padrao, **campos))
-    else:
-        for k, v in campos.items():
-            setattr(regra, k, v)
-
-
-def _pendentes(estab: str):
-    return (
-        Transacao.estabelecimento == estab,
-        Transacao.categoria_id.is_(None),
-        Transacao.tipo.in_(("gasto", "receita")),
-    )
-
-
-def aplicar_categoria(sessao: Session, estab: str, categoria_id: int) -> int:
-    _upsert_regra(sessao, estab, categoria_id=categoria_id, tipo=None)
-    n = cast(
-        CursorResult[Any],
-        sessao.execute(
-            sql_update(Transacao).where(*_pendentes(estab)).values(categoria_id=categoria_id)
-        ),
-    ).rowcount
-    sessao.commit()
-    return n
-
-
-def marcar_transferencia(sessao: Session, estab: str) -> int:
-    _upsert_regra(sessao, estab, categoria_id=None, tipo="transferencia_interna")
-    n = cast(
-        CursorResult[Any],
-        sessao.execute(
-            sql_update(Transacao).where(*_pendentes(estab)).values(tipo="transferencia_interna")
-        ),
-    ).rowcount
-    sessao.commit()
-    return n
 
 
 async def ao_escolher_categoria(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:

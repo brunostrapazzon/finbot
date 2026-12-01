@@ -83,6 +83,34 @@ class Config(Base):
     ultimo_sync: Mapped[date | None]
 
 
+class AcaoPendente(Base):
+    """Ação que altera dados, proposta pela IA (ou pela API): só executa se o usuário aprovar."""
+
+    __tablename__ = "acoes_pendentes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tipo: Mapped[str]  # definir_limite | categorizar_estabelecimento
+    argumentos: Mapped[str]  # JSON já validado
+    descricao: Mapped[str]  # o que o usuário lê antes de confirmar
+    origem: Mapped[str]  # ia | api
+    estado: Mapped[str] = mapped_column(default="pendente")
+    criada_em: Mapped[datetime]  # UTC
+    decidida_em: Mapped[datetime | None]
+
+
+class Auditoria(Base):
+    """Registro de quem fez o quê e quando. O código só insere: nunca altera nem apaga."""
+
+    __tablename__ = "auditoria"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    quando: Mapped[datetime]  # UTC
+    quem: Mapped[str]  # usuario | ia | api | sistema
+    acao: Mapped[str]
+    acao_id: Mapped[int | None] = mapped_column(ForeignKey("acoes_pendentes.id"))
+    detalhes: Mapped[str]  # JSON
+
+
 class ResumoEnviado(Base):
     __tablename__ = "resumos_enviados"
     __table_args__ = (UniqueConstraint("tipo", "periodo_id"),)
