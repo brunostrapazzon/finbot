@@ -11,3 +11,24 @@ services:
       options:
         max-size: "5m"
         max-file: "3"
+
+  # API HTTP opcional: docker compose --profile api up -d
+  # Exige API_TOKEN no .env. A porta só é publicada no 127.0.0.1 do host: para expor,
+  # ponha um proxy com HTTPS na frente.
+  api:
+    build: .
+    profiles: ["api"]
+    env_file: .env
+    environment:
+      API_HOST: 0.0.0.0  # dentro do container; fora dele, só 127.0.0.1
+    command: ["python", "-m", "finbot.api"]
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
