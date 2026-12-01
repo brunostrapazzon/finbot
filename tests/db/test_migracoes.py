@@ -46,3 +46,25 @@ def test_migration_cria_o_indice_de_nome_sem_diferenciar_maiusculas(tmp_path):
         s.add(Categoria(nome="mercado"))
         with pytest.raises(IntegrityError):
             s.commit()
+
+
+def test_migration_preenche_pessoa_nas_linhas_antigas(tmp_path):
+    from alembic import command
+    from alembic.config import Config as AlembicConfig
+
+    from finbot.db.session import PASTA_MIGRACOES
+
+    engine = criar_engine(f"sqlite:///{(tmp_path / 'm.db').as_posix()}")
+    cfg = AlembicConfig()
+    cfg.set_main_option("script_location", str(PASTA_MIGRACOES))
+    with engine.begin() as conn:
+        cfg.attributes["connection"] = conn
+        command.upgrade(cfg, "e91b354f1c1f")  # schema inicial, ainda sem a coluna
+        conn.exec_driver_sql(
+            "insert into transacoes (fonte, id_externo, data, valor, descricao, estabelecimento,"
+            " tipo, conta, pendente) values ('ofx', 'a', '2026-11-10', -100,"
+            " 'PIX ENVIADO MARIA SOUZA', 'MARIA SOUZA', 'gasto', 'c', 0)"
+        )
+    migrar(engine)
+    with engine.connect() as conn:
+        assert conn.exec_driver_sql("select pessoa from transacoes").scalar() in (1, True)

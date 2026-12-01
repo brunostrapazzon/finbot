@@ -6,7 +6,12 @@ from sqlalchemy.orm import Session
 
 from finbot.db.models import RegraCategorizacao, Transacao
 from finbot.ingest.categorizar import categorizar
-from finbot.ingest.classificar import classificar_tipo, eh_estorno, normalizar_estabelecimento
+from finbot.ingest.classificar import (
+    classificar_tipo,
+    eh_estorno,
+    normalizar_estabelecimento,
+    parece_pessoa,
+)
 from finbot.ingest.dedup import achar_suspeita
 from finbot.sources.base import TransacaoNormalizada
 
@@ -55,6 +60,7 @@ def ingerir(sessao: Session, itens: Iterable[TransacaoNormalizada]) -> Resultado
             parcela=t.parcela,
             dica_categoria=t.dica_categoria,
             pendente=t.pendente,
+            pessoa=parece_pessoa(t.descricao, estab),
             categoria_id=categorizar(estab, regras) if tipo in ("gasto", "receita") else None,
             suspeita_de=achar_suspeita(sessao, t, estab),
         )

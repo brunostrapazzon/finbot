@@ -11,17 +11,10 @@ números continua funcionando. A pergunta do próprio usuário não passa pela m
 import re
 from typing import Any
 
+from finbot.ingest.classificar import IDENTIFICADORES
+
 MAX_ESTABELECIMENTO = 40
 
-# Ordem importa: padrões mais específicos primeiro.
-_REGRAS: list[tuple[re.Pattern[str], str]] = [
-    (re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"), "[EMAIL]"),
-    (re.compile(r"\b\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}\b"), "[CNPJ]"),
-    (re.compile(r"\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b"), "[CPF]"),
-    (re.compile(r"\(?\b\d{2}\)?\s?9?\d{4}-\d{4}\b"), "[TELEFONE]"),
-    (re.compile(r"\b\d{4,6}-\d\b"), "[CONTA]"),
-    (re.compile(r"\b\d{6,}\b"), "[NUMERO]"),
-]
 _APELIDO = re.compile(r"PESSOA_\d+")
 
 
@@ -38,7 +31,7 @@ class Mascara:
         return self._apelidos[nome]
 
     def _texto(self, s: str) -> str:
-        for padrao, marcador in _REGRAS:
+        for padrao, marcador in IDENTIFICADORES:
             s = padrao.sub(marcador, s)
         return s
 

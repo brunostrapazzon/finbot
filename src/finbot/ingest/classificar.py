@@ -50,9 +50,26 @@ def sem_acento_maiusculo(texto: str) -> str:
     return "".join(c for c in nfkd if not unicodedata.combining(c)).upper()
 
 
+# Documentos e contatos que aparecem em descrições de Pix/TED. Ordem importa: mais específico
+# primeiro. A máscara de privacidade da IA usa a mesma lista (ai/privacidade.py).
+IDENTIFICADORES: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"), "[EMAIL]"),
+    (re.compile(r"\b\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}\b"), "[CNPJ]"),
+    (re.compile(r"\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b"), "[CPF]"),
+    (re.compile(r"\(?\b\d{2}\)?\s?9?\d{4}-\d{4}\b"), "[TELEFONE]"),
+    (re.compile(r"\b\d{4,6}-\d\b"), "[CONTA]"),
+    (re.compile(r"\b\d{6,}\b"), "[NUMERO]"),
+]
+_ROTULOS_DOCUMENTO = re.compile(r"\b(CPF|CNPJ|AGENCIA|AG|CONTA|CC|TEL|TELEFONE|FONE|EMAIL)\b")
+
+
 def normalizar_estabelecimento(descricao: str) -> str:
     t = sem_acento_maiusculo(descricao).strip()
     t = _INTERMEDIADOR.sub("", t)
+    # Documentos saem ANTES de tirar a pontuação: "123.456.789-09" viraria "123 456 789 09".
+    for padrao, _ in IDENTIFICADORES:
+        t = padrao.sub(" ", t)
+    t = _ROTULOS_DOCUMENTO.sub(" ", t)
     t = re.sub(r"[^A-Z0-9/ ]", " ", t)  # pontuação e '*' viram espaço
     t = re.sub(r"\s+", " ", t).strip()
     for p in PREFIXOS_MEIO:

@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import ForeignKey, Index, String, UniqueConstraint, func
+from sqlalchemy import ForeignKey, Index, String, UniqueConstraint, false, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 FONTES = ("pluggy", "ofx", "csv", "manual")
@@ -40,6 +40,8 @@ class Transacao(Base):
     parcela: Mapped[str | None]
     dica_categoria: Mapped[str | None]
     pendente: Mapped[bool] = mapped_column(default=False)
+    # Pix/TED para pessoa física: o nome não vai para a IA (ver ingest.classificar.parece_pessoa)
+    pessoa: Mapped[bool] = mapped_column(default=False, server_default=false())
     suspeita_de: Mapped[int | None] = mapped_column(
         ForeignKey("transacoes.id", ondelete="SET NULL")
     )
