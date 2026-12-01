@@ -133,9 +133,13 @@ async def test_alerta_abaixo_do_pct_nao_dispara(db):
 
 
 async def test_alertar_manda_mensagem(bot_app, db):
+    import time_machine
+
     cid = _categoria(db, "Lazer", 10000)
-    _gasto(db, 10, 9000, cid)
-    await alertar(bot_app)
+    _gasto(db, 10, 9000, cid)  # 10/11/2026
+    # alertar() usa o relógio real: sem congelar, o teste quebra quando o mês vira
+    with time_machine.travel("2026-11-25 12:00 -03:00", tick=False):
+        await alertar(bot_app)
     assert any("Lazer" in t and "90%" in t for t in _envios(bot_app))
 
 
