@@ -10,6 +10,7 @@ from finbot.db.models import Transacao
 from finbot.db.session import get_config
 from finbot.dinheiro import formatar
 from finbot.engine import consultas as c
+from finbot.ml.anomalias import fora_do_padrao
 
 TipoResumo = Literal["diario", "semanal", "mensal"]
 PERIODO_DO_RESUMO = {"diario": "ontem", "semanal": "semana_anterior", "mensal": "mes_anterior"}
@@ -65,6 +66,20 @@ def fato_meta(m: dict) -> str:
     return f"{nome}: {'dentro do valor' if m['atingida'] else 'passou do valor'} {valores}."
 
 
+def fato_fora_do_padrao(a: dict) -> str:
+    # Nome de pessoa não entra no fato: os fatos vão como texto para a IA e para o template.
+    nome = "Pix ou TED para pessoa" if a["pessoa"] else a["estabelecimento"][:40]
+    return (
+        f"Fora do padrão: {nome}, {formatar(a['valor'])} (referência {formatar(a['referencia'])})."
+    )
+
+
+def _fora_do_padrao(sessao: Session, periodo: dict) -> list[dict]:
+    inicio = date.fromisoformat(periodo["inicio"])
+    fim = date.fromordinal(date.fromisoformat(periodo["ate"]).toordinal() + 1)
+    return [{k: v for k, v in a.items() if k != "id"} for a in fora_do_padrao(sessao, inicio, fim)]
+
+
 def _fatos_variacao(comparacao: dict, tipo: TipoResumo) -> list[str]:
     fatos = []
     for x in comparacao["por_categoria"]:
@@ -94,7 +109,10 @@ def montar_resumo(
         "total": total,
         "alertas": alertas,
     }
-    fatos = [fato_limite(a) for a in alertas]
+    r["fora_do_padrao"] = _fora_do_padrao(sessao, periodo)
+    fatos = [fato_limite(a) for a in alertas] + [
+        fato_fora_do_padrao(a) for a in r["fora_do_padrao"]
+    ]
 
     if tipo == "diario":
         r["maiores"] = c.maiores_gastos(sessao, pid, hoje, n=3)

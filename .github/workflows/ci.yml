@@ -29,6 +29,9 @@ jobs:
         run: uv run mypy
       - name: Pytest
         run: uv run pytest -q
+      # Evals que não usam IA: rodam a cada mudança e reprovam se a qualidade cair.
+      - name: Eval de anomalias
+        run: uv run python -m evals.anomalias --min-f1 0.9 --saida "$RUNNER_TEMP/evals"
 
   postgres:
     name: testes no PostgreSQL
