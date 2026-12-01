@@ -14,6 +14,7 @@ dependencies = [
     "python-telegram-bot[job-queue]>=21",
     "pyyaml>=6.0.4",
     "sqlalchemy>=2",
+    "sqlglot>=26",
 ]
 
 [project.scripts]
