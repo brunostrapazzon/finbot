@@ -4,10 +4,12 @@ version = "0.1.0"
 description = "Assistente financeiro pessoal no Telegram"
 requires-python = ">=3.12"
 dependencies = [
+    "alembic>=1.14",
     "anthropic>=2.14.0",
     "httpx>=0.28.1",
     "ofxparse>=0.21",
     "openai>=3.59.0",
+    "psycopg[binary]>=3.2",
     "pydantic-settings>=2.16.3",
     "python-telegram-bot[job-queue]>=21",
     "pyyaml>=6.0.4",
@@ -37,6 +39,7 @@ testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 filterwarnings = [
+    "ignore:autogenerate skipping metadata-specified expression-based index:UserWarning",
     "ignore::DeprecationWarning:ofxparse.*",
     "ignore:.*per_message=False.*:telegram.warnings.PTBUserWarning",
 ]

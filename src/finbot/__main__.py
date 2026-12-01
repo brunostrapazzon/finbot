@@ -2,7 +2,7 @@ import logging
 
 from finbot.bot.app import montar_app
 from finbot.config import get_settings
-from finbot.db.session import criar_engine, init_db, sessionmaker_para
+from finbot.db.session import criar_engine, migrar, sessionmaker_para
 
 
 def main() -> None:
@@ -14,7 +14,7 @@ def main() -> None:
         logging.getLogger(nome).setLevel(logging.WARNING)
     settings = get_settings()
     engine = criar_engine(settings.database_url)
-    init_db(engine)
+    migrar(engine)
     app = montar_app(settings, sessionmaker_para(engine))
     app.run_polling(allowed_updates=["message", "callback_query"])
 

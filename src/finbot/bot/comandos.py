@@ -1,6 +1,6 @@
 """Comandos do usuário e texto livre (lançamento manual ou pergunta)."""
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from telegram import Update
 from telegram.ext import Application, ContextTypes
 
@@ -59,7 +59,7 @@ async def categoria(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         return
     nome = " ".join(args[1:]).strip()[:40]
     with context.bot_data["db"]() as s:
-        if s.scalar(select(Categoria).where(Categoria.nome == nome)):
+        if s.scalar(select(Categoria).where(func.lower(Categoria.nome) == nome.lower())):
             await _responder(update, f"A categoria {nome} já existe.")
             return
         s.add(Categoria(nome=nome))

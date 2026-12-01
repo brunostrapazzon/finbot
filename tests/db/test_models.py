@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 
 from finbot.db.models import Categoria, Config, Transacao
 from finbot.db.session import init_db
+from tests.marcas import so_sqlite
 
 
 def _tx(fonte, id_externo):
@@ -46,6 +47,9 @@ def test_nome_de_categoria_unico_sem_diferenciar_maiusculas(sessao):
         sessao.commit()
 
 
+# No PostgreSQL o próprio servidor põe os valores no DETAIL da mensagem de erro. A proteção
+# real é o bot nunca logar a mensagem de uma exceção, só o tipo (test_erro_global_loga_so_o_tipo).
+@so_sqlite
 def test_erro_de_banco_nao_expoe_valores(sessao):
     sessao.add(_tx("ofx", "SEGREDO-ID"))
     sessao.commit()

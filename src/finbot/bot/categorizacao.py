@@ -7,7 +7,7 @@ import re
 from html import escape
 from typing import Any, cast
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy import update as sql_update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
@@ -219,7 +219,7 @@ async def criar_categoria_pendente(update: Update, context: ContextTypes.DEFAULT
     tid = dados_usuario(context).pop("nova_cat_para")
     with context.bot_data["db"]() as s:
         tx = s.get(Transacao, tid)
-        cat = s.scalar(select(Categoria).where(Categoria.nome == nome))
+        cat = s.scalar(select(Categoria).where(func.lower(Categoria.nome) == nome.lower()))
         if cat is None:
             cat = Categoria(nome=nome)
             s.add(cat)
