@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from finbot.db.models import Base, Config
+from finbot.db.views import criar_views_engine
 
 PASTA_MIGRACOES = Path(__file__).parent / "migracoes"
 
@@ -46,6 +47,7 @@ def _garantir_config(engine: Engine) -> None:
 def init_db(engine: Engine) -> None:
     """Schema direto dos modelos. Usado nos testes, que criam bancos novos o tempo todo."""
     Base.metadata.create_all(engine)
+    criar_views_engine(engine)
     _garantir_config(engine)
 
 
