@@ -1,0 +1,12 @@
+# Registros de decisão (ADRs)
+
+Cada arquivo registra uma decisão: o contexto, o que foi decidido, as alternativas e o que se ganha e se perde. Uma decisão nova que substitui outra ganha um arquivo novo, e o antigo é marcado como "substituído".
+
+| # | Decisão | Situação |
+|---|---|---|
+| [0001](0001-ia-nao-calcula-nem-aconselha.md) | A IA não calcula nem aconselha: só escolhe a consulta e redige | Aceita |
+| [0002](0002-sql-e-nao-busca-vetorial-para-gastos.md) | SQL, e não busca vetorial, para perguntas sobre gastos | Aceita |
+| [0003](0003-ferramentas-fixas-e-texto-para-sql.md) | Ferramentas fixas como padrão; texto para SQL como alternativa medida | Aceita |
+| [0004](0004-texto-para-sql-em-tres-camadas.md) | Texto para SQL protegido em três camadas independentes | Aceita |
+| [0005](0005-mascara-reversivel-de-dados-pessoais.md) | Máscara reversível de dados pessoais antes de qualquer chamada à IA | Aceita |
+| [0006](0006-sqlite-em-producao-postgres-no-ci.md) | SQLite em produção, PostgreSQL suportado e testado no CI | Aceita |
