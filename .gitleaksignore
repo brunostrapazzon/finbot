@@ -1,0 +1,2 @@
+# Falso positivo: token de teste da API (tests/test_api.py), trocado no commit seguinte.
+5ec384321f9210588040c44422e8920361467f7e:tests/test_api.py:generic-api-key:15
