@@ -23,10 +23,14 @@ O bot já tinha uma regra forte: **só regras criadas pelo usuário definem cate
 | Método | Acurácia no teste | Custo por 1.000 transações |
 |---|---|---|
 | Só palavras-chave (cobrem 91%; o resto vira Outros) | 98% | 0 chamadas |
+| Só IA (Ollama `qwen3:14b`, local) | 67% | 40 chamadas |
+| Palavras-chave + IA no resto (Ollama) | 91% | 10 chamadas |
 
 **Esse número é otimista:** as regras e o conjunto de teste foram escritos pela mesma pessoa, que já tinha visto os exemplos. O roteador mostrou o tamanho desse viés (98% no conjunto que guiou as regras, 42% em mensagens novas; ADR 0009). O teste que vale é com transações reais rotuladas pelo usuário, fora do repositório.
 
-Os modos com IA dependem de um modelo: `python -m evals.categorizacao --provider claude`.
+A IA local errou de forma sistemática: farmácias, lojas de roupa, livrarias e cosméticos viraram "Mercado". Parte disso é que o prompt não traz as convenções de rótulo (no bot, as categorias são do usuário e não há convenção fixa), mas "farmácia é Mercado" é erro mesmo. No que as palavras-chave não cobrem, o "Outros" acertou mais que os palpites da IA, e a combinação ficou abaixo das regras sozinhas.
+
+Isso confirma a decisão: **no bot, a IA não grava categoria.** Falta medir com um modelo maior: `python -m evals.categorizacao --provider claude`.
 
 ## Consequências
 

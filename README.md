@@ -179,10 +179,12 @@ As regras decoraram o primeiro conjunto. Mas, quando uma regra dispara, ela acer
 | Método | Acurácia no teste | Custo por 1.000 transações |
 |---|---|---|
 | Só palavras-chave (cobrem 91%; o resto vira Outros) | 98% | 0 chamadas |
+| Só IA (Ollama `qwen3:14b`, PC local) | 67% | 40 chamadas; 22 mil tokens de entrada, 53 mil de saída |
+| Palavras-chave + IA no resto (Ollama) | 91% | 10 chamadas; 4 mil tokens de entrada, 8 mil de saída |
 
-<!-- categorizacao-ia -->
+A IA local chamou farmácias, lojas de roupa e livrarias de "Mercado", e a combinação ficou abaixo das palavras-chave sozinhas. Por isso, no bot, a IA não grava categoria nenhuma. Falta medir com Claude ou Groq.
 
-O número das regras é otimista: elas e o conjunto de teste foram escritos pela mesma pessoa. Fonte: [evals/resultados/2026-12-01-categorizacao.md](evals/resultados/2026-12-01-categorizacao.md).
+O número das regras é otimista: elas e o conjunto de teste foram escritos pela mesma pessoa. Fontes: [só regras](evals/resultados/2026-12-01-categorizacao.md) e [com IA](evals/resultados/2026-12-01-categorizacao-ollama.md).
 
 ## Decisões de arquitetura
 
