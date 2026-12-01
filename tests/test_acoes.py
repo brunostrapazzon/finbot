@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import select
 
 from finbot.acoes import (
+    MAX_PENDENTES,
     VALIDADE,
     AcaoInvalida,
     aprovar,
@@ -116,3 +117,13 @@ def test_se_a_categoria_sumiu_antes_de_aprovar_a_acao_falha(sessao, base):
     sessao.commit()
     assert aprovar(sessao, acao.id, agora=AGORA).startswith("Não deu para fazer")
     assert sessao.get(AcaoPendente, acao.id).estado == "falhou"
+
+
+def test_fila_tem_teto_para_nao_ser_inundada(sessao, base):
+    for i in range(MAX_PENDENTES):
+        propor_limite(sessao, "Mercado", 1000 + i, origem="mcp", agora=AGORA)
+    with pytest.raises(AcaoInvalida, match="pendentes"):
+        propor_limite(sessao, "Mercado", 5000, origem="mcp", agora=AGORA)
+    # expiradas não contam: depois de 24 horas, a fila volta a aceitar
+    depois = AGORA + VALIDADE + timedelta(minutes=1)
+    assert propor_limite(sessao, "Mercado", 5000, origem="mcp", agora=depois).estado == "pendente"

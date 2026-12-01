@@ -22,6 +22,8 @@ from finbot.ingest.classificar import normalizar_estabelecimento
 from finbot.ingest.regras import aplicar_categoria
 
 VALIDADE = timedelta(hours=24)
+# Teto da fila: uma injeção de prompt num cliente MCP não consegue inundar /acoes.
+MAX_PENDENTES = 20
 LIMITE_MAXIMO = 100_000_00  # R$ 100.000,00 por mês: acima disso é engano de digitação
 
 
@@ -146,9 +148,13 @@ def propor(
 ) -> AcaoPendente:
     if tipo not in EXECUTORES:
         raise AcaoInvalida(f"Ação desconhecida: {tipo}.")
+    momento = agora or _agora()
+    if len(pendentes(sessao, momento)) >= MAX_PENDENTES:
+        raise AcaoInvalida(
+            f"Já há {MAX_PENDENTES} ações pendentes. Confirme ou cancele algumas em /acoes."
+        )
     validar, _ = EXECUTORES[tipo]
     args_ok, descricao = validar(sessao, args)
-    momento = agora or _agora()
     acao = AcaoPendente(
         tipo=tipo,
         argumentos=json.dumps(args_ok, ensure_ascii=False),
