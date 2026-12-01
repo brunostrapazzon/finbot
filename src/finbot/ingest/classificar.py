@@ -92,3 +92,19 @@ def classificar_tipo(
     if any(p in bruto for p in PADROES_FATURA):
         return "pagamento_fatura"
     return "gasto" if t.valor < 0 else "receita"
+
+
+_TRANSFERENCIA = re.compile(r"^(PIX|TED|DOC|TRANSF)")
+_EMPRESA = re.compile(
+    r"\b(LTDA|ME|MEI|EPP|EIRELI|SA|S A|COMERCIO|SERVICOS|INDUSTRIA|RESTAURANTE|MERCADO|"
+    r"LOJA|FARMACIA|PADARIA|POSTO|BAR|HOTEL|CLINICA|ESCOLA|BANCO)\b"
+)
+
+
+def parece_pessoa(descricao: str, estabelecimento: str) -> bool:
+    """Pix/TED para alguém que não tem cara de empresa: o "estabelecimento" é o nome de uma
+    pessoa, que não deve ir para a IA. Heurística conservadora: na dúvida, trata como pessoa."""
+    bruto = sem_acento_maiusculo(descricao).strip()
+    if not estabelecimento or not _TRANSFERENCIA.match(bruto):
+        return False
+    return not _EMPRESA.search(estabelecimento)
