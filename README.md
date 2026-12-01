@@ -1,6 +1,6 @@
 # finbot: assistente de finanças pessoais no Telegram
 
-Um bot que registra os gastos sozinho (Open Finance via Meu Pluggy, extrato OFX ou CSV, ou texto livre no chat), calcula totais, limites e metas definidos pelo usuário e manda resumos diários, semanais e mensais. Também responde perguntas como *"quanto gastei com mercado esse mês?"*.
+Um bot que registra os gastos sozinho (Open Finance via Meu Pluggy, extrato OFX ou CSV, ou texto livre no chat), calcula totais, limites e metas definidos pelo usuário e manda resumos diários, semanais e mensais. Também responde perguntas como *"quanto gastei com mercado esse mês?"*, avisa gastos fora do padrão, prevê o saldo do fim do mês e prepara mudanças ("coloca o limite de mercado em 900") que só valem depois que o usuário confirma. Tem também uma API HTTP e um servidor MCP.
 
 **Regras onde a IA poderia errar, IA onde ela ajuda, e tudo medido.**
 
@@ -12,14 +12,15 @@ Um bot que registra os gastos sozinho (Open Finance via Meu Pluggy, extrato OFX 
 |---|---|
 | **Código (SQL)** | todos os números: totais, comparações, % do limite, metas, intervalos de datas |
 | **Usuário** | categorias, limites, metas, horários, ciclo do mês |
-| **IA** | entender a pergunta, escolher a ferramenta (*tool calling*) e redigir o resultado |
+| **IA** | entender a pergunta, escolher a ferramenta (*tool calling*), redigir o resultado e **propor** mudanças, que esperam a confirmação do usuário |
 
 Isso é garantido em código, não só no prompt:
 
 - a IA passa o período como identificador (`mes_atual`, `mes:2026-10`) e o motor converte em datas usando o ciclo do usuário (ex.: mês que começa no dia do salário);
 - os valores chegam à IA já escritos em reais (`"R$ 4.372,58"`), e não em centavos, para ela não precisar converter;
 - todo `R$` que a IA escreve é conferido contra os resultados das ferramentas, e se algum valor não bater o bot descarta o texto e usa um template fixo;
-- pedido de conselho cai numa ferramenta `fora_do_escopo`, que devolve uma resposta fixa, e um texto com cara de recomendação é descartado.
+- pedido de conselho cai numa ferramenta `fora_do_escopo`, que devolve uma resposta fixa, e um texto com cara de recomendação é descartado;
+- a IA nunca muda dados: ela só cria uma ação pendente, que o usuário aprova num botão ([ADR 0010](docs/adr/0010-fila-de-aprovacao-e-auditoria.md)).
 
 ## Arquitetura
 
@@ -28,8 +29,15 @@ Isso é garantido em código, não só no prompt:
  OFX ────┼─► adaptadores ─► ingestão (dedup, tipo, categoria, ─► SQLite (produção)
  CSV ────┤                   documentos removidos)               PostgreSQL (CI)
  Texto ──┘                                                         │
- Agenda ─► resumos (dict) ─► máscara ─► IA redige ─(falhou?)─► template ─► Telegram
- Pergunta ─► IA + ferramentas ─► consultas SQL ─► máscara ─► IA redige ──► Telegram
+ Agenda ─► resumos + fora do padrão ─► máscara ─► IA redige ─(falhou?)─► template ─► Telegram
+
+ Telegram / API / MCP
+        │
+     roteador (regras; IA no que elas não cobrem)
+        ├─ gastos ───────► consultas SQL (só leitura) ─► máscara ─► IA redige
+        ├─ planejamento ─► IA propõe ─► fila de aprovação ─► usuário confirma ─► auditoria
+        ├─ conselho ─────► recusa fixa
+        └─ dúvidas ──────► resposta fixa (RAG ainda não implementado)
 ```
 
 - **Provedores de IA intercambiáveis** atrás de uma interface `LLMProvider`. A cadeia tenta, na ordem do `.env`, Claude, depois Groq, depois o template sem IA. Ollama fica para uso local e para os evals.
@@ -44,7 +52,35 @@ Isso é garantido em código, não só no prompt:
 
 - **Máscara reversível** ([ADR 0005](docs/adr/0005-mascara-reversivel-de-dados-pessoais.md)): antes de qualquer chamada à IA, nomes de pessoas viram `PESSOA_1`, `PESSOA_2`… e CPF, CNPJ, conta, telefone e e-mail viram marcadores. A resposta volta com o nome real para o usuário. Testes falham se um nome ou documento chegar ao provedor.
 - **Documentos saem já na ingestão:** o nome do estabelecimento é gravado sem CPF nem conta.
-- **Injeção de prompt:** a descrição de uma transação vem do banco e pode conter "ignore as instruções…". Os testes de `tests/ai/test_injecao.py` plantam esse texto e conferem que um valor ou um conselho injetado é barrado, que a IA não tem nenhuma ferramenta de escrita e que nada é apagado. O nome do estabelecimento é cortado em 40 caracteres antes de ir para a IA.
+- **Injeção de prompt:** a descrição de uma transação vem do banco e pode conter "ignore as instruções…". Os testes de `tests/ai/test_injecao.py` plantam esse texto e conferem que um valor ou um conselho injetado é barrado, que a rota de gastos não tem nenhuma ferramenta que mude dados e que nada é apagado. O nome do estabelecimento é cortado em 40 caracteres antes de ir para a IA.
+
+## Agentes, roteador e aprovação humana
+
+- **Roteador híbrido** ([ADR 0009](docs/adr/0009-roteador-hibrido.md)): regras decidem quando disparam, a IA decide o resto, e se ela falhar a mensagem vai para "gastos", a rota que só lê.
+- **Cada rota recebe só as suas ferramentas.** A rota de gastos, que é por onde texto injetado nas descrições chega à IA, não tem nenhuma ferramenta que mude dados.
+- **Fila de aprovação** ([ADR 0010](docs/adr/0010-fila-de-aprovacao-e-auditoria.md)):
+  - a proposta da IA é validada no código e vira uma ação pendente, com uma descrição montada pelo código;
+  - só executa quando o usuário toca em Confirmar (ou aprova pela API);
+  - vale por 24 horas e é validada de novo na hora de executar.
+- **Auditoria:** proposta, aprovação, recusa, expiração e falha ficam registradas, com quem, quando e o quê.
+
+## API e MCP
+
+- **API HTTP** (FastAPI): `python -m uv run finbot-api`. Rotas: `/perguntas`, `/resumo/{dia|semana|mes}`, `/previsao`, `/fora-do-padrao`, `/acoes` (e `/acoes/{id}/aprovar|recusar`) e `/auditoria`. Ela não sobe sem `API_TOKEN`, exige `Authorization: Bearer <token>` e escuta só em `127.0.0.1` por padrão. Documentação interativa em `/docs`.
+- **Servidor MCP** (SDK oficial `mcp`): `python -m uv run finbot-mcp`, por stdio. Expõe as consultas, a previsão e os gastos fora do padrão como ferramentas só de leitura (`read_only_hint`), com os nomes de pessoas mascarados. As propostas feitas por um cliente MCP esperam aprovação no Telegram (`/acoes`) ou na API.
+
+Exemplo de configuração de um cliente MCP (o caminho é o da pasta do projeto):
+
+```json
+{
+  "mcpServers": {
+    "finbot": {
+      "command": "uv",
+      "args": ["run", "--directory", "C:/caminho/para/finbot", "finbot-mcp"]
+    }
+  }
+}
+```
 
 ## Texto para SQL, em três camadas
 
@@ -125,9 +161,21 @@ O comando `/previsao` estima o saldo do mês. Backtest em 20 bases fictícias: c
 
 A regressão perdeu para o método mais simples: com poucos meses de histórico, ela se ajusta ao ruído. Fonte: [evals/resultados/2026-12-01-previsao.md](evals/resultados/2026-12-01-previsao.md). O CI reprova se o bot errar mais que a previsão ingênua.
 
+### 5. Roteador (regras sem IA, roda no CI)
+
+`evals/roteamento.yaml` tem dois conjuntos: 58 mensagens que guiaram a escrita das regras e 24 escritas **depois**, com as regras congeladas ([ADR 0009](docs/adr/0009-roteador-hibrido.md)).
+
+| Roteador | Acerto nas mensagens novas | Acerto nas mensagens que guiaram as regras |
+|---|---|---|
+| Só regras | **42%** | 98% |
+
+<!-- roteador-hibrido -->
+
+As regras decoraram o primeiro conjunto. Mas, quando uma regra dispara, ela acerta 100% das vezes; ela só dispara em 45% das mensagens. Por isso o bot usa as regras quando disparam e a IA no resto. O CI reprova se a precisão das regras cair abaixo de 95%. Fonte: [evals/resultados/2026-12-01-roteamento.md](evals/resultados/2026-12-01-roteamento.md).
+
 ## Decisões de arquitetura
 
-As decisões estão registradas como ADRs em [docs/adr](docs/adr/README.md): por que a IA não calcula, por que SQL e não busca vetorial para gastos, ferramentas x texto para SQL, as três camadas do SQL, a máscara de dados pessoais, SQLite em produção com PostgreSQL no CI, e por que uma regra e um método simples venceram os modelos de ML nos evals.
+As decisões estão registradas como ADRs em [docs/adr](docs/adr/README.md): por que a IA não calcula, por que SQL e não busca vetorial para gastos, ferramentas x texto para SQL, as três camadas do SQL, a máscara de dados pessoais, SQLite em produção com PostgreSQL no CI, e por que uma regra e um método simples venceram os modelos de ML nos evals, o roteador híbrido e a fila de aprovação.
 
 ## Banco de dados
 
@@ -150,7 +198,7 @@ python -m uv run python -m finbot
 ## Segurança
 
 - O bot só responde ao `TELEGRAM_CHAT_ID` configurado, em chat privado. Grupos e callbacks de outros chats são ignorados e registrados no log sem o conteúdo.
-- Segredos ficam só no `.env`, que está no `.gitignore` desde o primeiro commit. O CI roda o `gitleaks` em todo push para a `main` e em todo pull request. Nenhuma porta fica aberta, porque o bot usa long polling.
+- Segredos ficam só no `.env`, que está no `.gitignore` desde o primeiro commit. O CI roda o `gitleaks` em todo push para a `main` e em todo pull request. O bot não abre porta, porque usa long polling. A API é opcional, exige token e escuta só em `127.0.0.1` por padrão.
 - O CI fixa as Actions e a imagem do PostgreSQL por hash, e o Dependabot avisa das atualizações.
 - Riscos aceitos:
   - Bots do Telegram não têm criptografia de ponta a ponta.
@@ -159,4 +207,4 @@ python -m uv run python -m finbot
 
 ## Stack
 
-Python 3.12 · python-telegram-bot 22 · SQLAlchemy 2 + Alembic · SQLite e PostgreSQL · sqlglot · scikit-learn · httpx · SDKs `anthropic` e `openai` (Groq/Ollama) · pytest, mypy e ruff · GitHub Actions · Docker.
+Python 3.12 · python-telegram-bot 22 · FastAPI · MCP (SDK oficial) · SQLAlchemy 2 + Alembic · SQLite e PostgreSQL · sqlglot · scikit-learn · httpx · SDKs `anthropic` e `openai` (Groq/Ollama) · pytest, mypy e ruff · GitHub Actions · Docker.
