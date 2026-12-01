@@ -4,6 +4,7 @@ from sqlalchemy import func, select
 from telegram import Update
 from telegram.ext import Application, ContextTypes
 
+from finbot.ai.roteador import rotear_por_regras
 from finbot.ai.template import renderizar_template
 from finbot.bot.categorizacao import criar_categoria_pendente, processar_resultado
 from finbot.bot.tg import dados_usuario, mensagem, texto
@@ -209,9 +210,14 @@ async def texto_livre(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     if "nova_cat_para" in dados_usuario(context):
         await criar_categoria_pendente(update, context)
         return
+    conversa = context.bot_data.get("conversa")
+    # "coloca o limite de mercado em 900" tem um número, mas não é um gasto: se uma regra do
+    # roteador reconhece o pedido, ele vai para a conversa antes de virar lançamento.
+    if conversa and rotear_por_regras(texto(update)) is not None:
+        await conversa(update, context)
+        return
     itens = parse_lancamento(texto(update), hoje())
     if isinstance(itens, ErroLancamento):
-        conversa = context.bot_data.get("conversa")
         if conversa:
             await conversa(update, context)
         else:

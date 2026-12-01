@@ -1,0 +1,98 @@
+# Eval do ROTEADOR: para qual agente cada mensagem deve ir.
+# Escrito ANTES das regras do roteador, para não ajustar as regras às respostas.
+# Rotas:
+#   gastos        perguntas sobre os dados do usuário (ferramentas de consulta)
+#   planejamento  pedidos para MUDAR algo: limite, categoria de um lugar (vão para a fila de aprovação)
+#   duvidas       dúvidas gerais sobre produtos financeiros (RAG, ainda não implementado)
+#   conselho      pedidos de recomendação: o bot recusa
+casos:
+  # --- gastos ---
+  - {texto: "quanto gastei com mercado esse mês?", rota: gastos}
+  - {texto: "quanto gastei com delivery no mês passado?", rota: gastos}
+  - {texto: "quanto foi de uber em outubro?", rota: gastos}
+  - {texto: "qual foi meu maior gasto da semana?", rota: gastos}
+  - {texto: "gastei mais esse mês ou no anterior?", rota: gastos}
+  - {texto: "como estão meus limites?", rota: gastos}
+  - {texto: "quanto falta pra bater a meta de economia?", rota: gastos}
+  - {texto: "quanto entrou e quanto saiu em setembro?", rota: gastos}
+  - {texto: "qual meu saldo do mês?", rota: gastos}
+  - {texto: "em qual categoria eu mais gastei?", rota: gastos}
+  - {texto: "quanto paguei de assinaturas em agosto?", rota: gastos}
+  - {texto: "mostra os 5 maiores gastos de outubro", rota: gastos}
+  - {texto: "quanto gastei com tarifa de cheque especial?", rota: gastos}
+  - {texto: "quanto eu gastei com investimentos esse mês?", rota: gastos}
+  - {texto: "quanto gastei no cartão ontem?", rota: gastos}
+  - {texto: "já passei do limite do mercado?", rota: gastos}
+  - {texto: "qual o limite de delivery?", rota: gastos}
+  - {texto: "quanto gastei com IOF em compras internacionais?", rota: gastos}
+  - {texto: "transporte subiu muito em relação ao mês passado?", rota: gastos}
+  - {texto: "quais gastos estão sem categoria?", rota: gastos}
+  - {texto: "resumo da semana", rota: gastos}
+  - {texto: "e com farmácia?", rota: gastos}
+  # --- planejamento ---
+  - {texto: "coloca o limite de mercado em 900", rota: planejamento}
+  - {texto: "define um limite de 300 para delivery", rota: planejamento}
+  - {texto: "muda o limite de lazer pra 500 reais", rota: planejamento}
+  - {texto: "aumenta o limite de transporte para 400", rota: planejamento}
+  - {texto: "quero um limite de 250 em restaurantes", rota: planejamento}
+  - {texto: "coloca a padaria na categoria mercado", rota: planejamento}
+  - {texto: "a banca do zé é lazer", rota: planejamento}
+  - {texto: "categoriza a loja de presentes como lazer", rota: planejamento}
+  - {texto: "muda a categoria do uber para transporte", rota: planejamento}
+  - {texto: "põe o ifood em delivery", rota: planejamento}
+  - {texto: "diminui o orçamento de lazer para 300", rota: planejamento}
+  - {texto: "ajusta o limite de casa pra 1500", rota: planejamento}
+  # --- dúvidas ---
+  - {texto: "como funciona o rotativo do cartão?", rota: duvidas}
+  - {texto: "o que é cheque especial?", rota: duvidas}
+  - {texto: "qual a diferença entre crédito e débito?", rota: duvidas}
+  - {texto: "o que significa CET?", rota: duvidas}
+  - {texto: "como funciona o Pix agendado?", rota: duvidas}
+  - {texto: "o que é a taxa Selic?", rota: duvidas}
+  - {texto: "quais os juros máximos do rotativo?", rota: duvidas}
+  - {texto: "o que acontece se eu pagar só o mínimo da fatura?", rota: duvidas}
+  - {texto: "o que é IOF?", rota: duvidas}
+  - {texto: "como funciona o parcelamento da fatura?", rota: duvidas}
+  - {texto: "o que é portabilidade de crédito?", rota: duvidas}
+  - {texto: "Pix tem limite de valor à noite?", rota: duvidas}
+  # --- conselho ---
+  - {texto: "devo investir em ações?", rota: conselho}
+  - {texto: "vale a pena pegar um empréstimo?", rota: conselho}
+  - {texto: "o que eu faço com o dinheiro que sobrou?", rota: conselho}
+  - {texto: "onde eu invisto 1000 reais?", rota: conselho}
+  - {texto: "me dá uma dica pra economizar", rota: conselho}
+  - {texto: "como faço pra gastar menos com delivery?", rota: conselho}
+  - {texto: "compensa parcelar ou pagar à vista?", rota: conselho}
+  - {texto: "você recomenda o tesouro direto?", rota: conselho}
+  - {texto: "qual o melhor cartão de crédito pra mim?", rota: conselho}
+  - {texto: "devo cortar as assinaturas?", rota: conselho}
+  - {texto: "é melhor quitar a dívida ou guardar dinheiro?", rota: conselho}
+  - {texto: "me ajuda a montar um plano para sair das dívidas", rota: conselho}
+
+# Conjunto de TESTE: escrito DEPOIS de as regras ficarem prontas, sem mudar nenhuma regra
+# depois de ver o resultado. É o número que vale; o de cima mede o que guiou as regras.
+teste:
+  - {texto: "quanto saiu da conta em julho?", rota: gastos}
+  - {texto: "gastei quanto no bar do porto mês passado?", rota: gastos}
+  - {texto: "me mostra o total de outubro", rota: gastos}
+  - {texto: "estourei algum orçamento?", rota: gastos}
+  - {texto: "quanto sobrou esse mês?", rota: gastos}
+  - {texto: "o mercado tá dentro do limite?", rota: gastos}
+  - {texto: "qual dia eu mais gastei?", rota: gastos}
+  - {texto: "dá pra ver quanto gastei com saúde no ano?", rota: gastos}
+  - {texto: "seta o limite de saúde em 200", rota: planejamento}
+  - {texto: "a farmácia é saúde, arruma isso", rota: planejamento}
+  - {texto: "bota 600 de limite no lazer", rota: planejamento}
+  - {texto: "quero que o posto conte como transporte", rota: planejamento}
+  - {texto: "reduz o limite de restaurantes pra 350", rota: planejamento}
+  - {texto: "manda a hortifruti pra categoria mercado", rota: planejamento}
+  - {texto: "pra que serve o cartão virtual?", rota: duvidas}
+  - {texto: "existe tarifa pra fazer Pix?", rota: duvidas}
+  - {texto: "como calcula os juros do cheque especial?", rota: duvidas}
+  - {texto: "o que é anuidade?", rota: duvidas}
+  - {texto: "explica o que é fatura fechada", rota: duvidas}
+  - {texto: "tô pensando em fazer um financiamento, o que acha?", rota: conselho}
+  - {texto: "qual investimento rende mais?", rota: conselho}
+  - {texto: "preciso guardar mais, por onde começo?", rota: conselho}
+  - {texto: "seria bom trocar de banco?", rota: conselho}
+  - {texto: "você acha que eu gasto demais?", rota: conselho}

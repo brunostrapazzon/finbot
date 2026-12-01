@@ -1,4 +1,8 @@
-"""Ferramentas que a IA pode chamar. Cada uma executa uma consulta do motor (SQL)."""
+"""Ferramentas que a IA pode chamar.
+
+Na rota de gastos, cada uma executa uma consulta do motor (SQL, só leitura). Na rota de
+planejamento, só existem ferramentas que PROPÕEM uma ação para a fila de aprovação.
+"""
 
 from datetime import date
 from inspect import signature
@@ -6,8 +10,9 @@ from inspect import signature
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from finbot.acoes import AcaoInvalida, propor_categoria, propor_limite
 from finbot.ai.provider import ChamadaFerramenta, Ferramenta
-from finbot.db.models import Categoria
+from finbot.db.models import AcaoPendente, Categoria
 from finbot.engine import consultas
 from finbot.periodos import PADRAO_PERIODO, PERIODOS_VALIDOS
 
@@ -44,15 +49,66 @@ def _periodo_schema() -> dict:
     }
 
 
-def ferramentas_para(sessao: Session) -> list[Ferramenta]:
+def _categoria_schema(sessao: Session) -> dict:
     nomes = list(sessao.scalars(select(Categoria.nome).order_by(Categoria.nome)))
     categoria: dict = {"type": "string", "description": "Nome exato de uma categoria do usuário."}
     if nomes:
         categoria["enum"] = nomes
+    return categoria
+
+
+_ESTABELECIMENTO = {"type": "string", "description": "Nome do lugar, ex.: uber, ifood."}
+
+
+def _objeto(props: dict, obrigatorios: list[str]) -> dict:
+    return {
+        "type": "object",
+        "properties": props,
+        "required": obrigatorios,
+        "additionalProperties": False,
+    }
+
+
+def ferramentas_de_proposta(sessao: Session) -> list[Ferramenta]:
+    """Rota de planejamento: a IA só PROPÕE; nada muda antes de o usuário confirmar."""
+    categoria = _categoria_schema(sessao)
+    return [
+        Ferramenta(
+            "propor_limite",
+            "Propõe definir ou mudar o limite mensal de uma categoria. Só vale depois que o "
+            "usuário confirmar.",
+            _objeto(
+                {
+                    "categoria": categoria,
+                    "valor_reais": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "description": "Valor em reais, como o usuário escreveu (ex.: 900).",
+                    },
+                },
+                ["categoria", "valor_reais"],
+            ),
+        ),
+        Ferramenta(
+            "propor_categoria",
+            "Propõe colocar um lugar (estabelecimento) numa categoria, para os gastos sem "
+            "categoria e as próximas compras. Só vale depois que o usuário confirmar.",
+            _objeto(
+                {"estabelecimento": _ESTABELECIMENTO, "categoria": categoria},
+                ["estabelecimento", "categoria"],
+            ),
+        ),
+    ]
+
+
+def ferramentas_para(sessao: Session, rota: str = "gastos") -> list[Ferramenta]:
+    """Ferramentas da rota: consultas (só leitura) em gastos, propostas em planejamento."""
+    if rota == "planejamento":
+        return ferramentas_de_proposta(sessao) + _controle()
     props = {
         "periodo_id": _periodo_schema(),
-        "categoria": categoria,
-        "estabelecimento": {"type": "string", "description": "Nome do lugar, ex.: uber, ifood."},
+        "categoria": _categoria_schema(sessao),
+        "estabelecimento": _ESTABELECIMENTO,
         "n": {"type": "integer", "minimum": 1, "maximum": 20},
     }
     lista = []
@@ -62,40 +118,49 @@ def ferramentas_para(sessao: Session) -> list[Ferramenta]:
             Ferramenta(
                 nome,
                 descricao,
-                {
-                    "type": "object",
-                    "properties": {p: props[p] for p in params},
-                    "required": ["periodo_id"],
-                    "additionalProperties": False,
-                },
+                _objeto({p: props[p] for p in params}, ["periodo_id"]),
             )
         )
-    lista.append(
+    return lista + _controle()
+
+
+def _controle() -> list[Ferramenta]:
+    return [
         Ferramenta(
             "pedir_esclarecimento",
-            "Use quando a pergunta for ambígua (período ou categoria indefinidos).",
-            {
-                "type": "object",
-                "properties": {"pergunta": {"type": "string"}},
-                "required": ["pergunta"],
-                "additionalProperties": False,
-            },
-        )
-    )
-    lista.append(
+            "Use quando o pedido for ambíguo (período, categoria, lugar ou valor indefinidos).",
+            _objeto({"pergunta": {"type": "string"}}, ["pergunta"]),
+        ),
         Ferramenta(
             "fora_do_escopo",
             "Use para pedidos de conselho financeiro (investir, cortar gastos, o que fazer) "
             "ou qualquer coisa que não seja consultar os gastos registrados.",
-            {
-                "type": "object",
-                "properties": {"motivo": {"type": "string", "enum": ["conselho", "outro"]}},
-                "required": ["motivo"],
-                "additionalProperties": False,
-            },
-        )
-    )
-    return lista
+            _objeto({"motivo": {"type": "string", "enum": ["conselho", "outro"]}}, ["motivo"]),
+        ),
+    ]
+
+
+PROPOSTAS = {"propor_limite", "propor_categoria"}
+
+
+def propor_de_chamada(sessao: Session, chamada: ChamadaFerramenta) -> AcaoPendente | dict:
+    """Valida a proposta da IA e põe na fila. Erro volta como dict para a IA corrigir."""
+    a = chamada.argumentos
+    try:
+        if chamada.nome == "propor_limite":
+            valor = a.get("valor_reais")
+            if isinstance(valor, bool) or not isinstance(valor, int | float):
+                return {"erro": "valor_invalido"}
+            if not isinstance(a.get("categoria"), str):
+                return {"erro": "argumentos_invalidos"}
+            return propor_limite(sessao, a["categoria"], round(valor * 100), origem="ia")
+        if chamada.nome == "propor_categoria":
+            if not all(isinstance(a.get(k), str) for k in ("estabelecimento", "categoria")):
+                return {"erro": "argumentos_invalidos"}
+            return propor_categoria(sessao, a["estabelecimento"], a["categoria"], origem="ia")
+    except AcaoInvalida as e:
+        return {"erro": str(e)}
+    return {"erro": "ferramenta_desconhecida"}
 
 
 def executar(sessao: Session, chamada: ChamadaFerramenta, hoje: date) -> dict:

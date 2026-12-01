@@ -32,9 +32,7 @@ def test_propor_nao_altera_nada_e_fica_pendente(sessao, base):
     acao = propor_limite(sessao, "mercado", 120000, origem="ia", agora=AGORA)
     assert _cat(sessao, "Mercado").limite_mensal == 80000
     assert acao.estado == "pendente"
-    assert acao.descricao == (
-        "definir o limite mensal de Mercado em R$ 1.200,00 (hoje: R$ 800,00)"
-    )
+    assert acao.descricao == ("definir o limite mensal de Mercado em R$ 1.200,00 (hoje: R$ 800,00)")
     assert [a.id for a in pendentes(sessao, agora=AGORA)] == [acao.id]
     assert _auditoria(sessao) == [("ia", "proposta")]
 
