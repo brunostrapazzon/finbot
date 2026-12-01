@@ -168,10 +168,9 @@ A regressão perdeu para o método mais simples: com poucos meses de histórico,
 | Roteador | Acerto nas mensagens novas | Acerto nas mensagens que guiaram as regras |
 |---|---|---|
 | Só regras | **42%** | 98% |
+| Regras + IA (Ollama `qwen3:14b`, PC local) | **100%** (24 de 24) | 97% |
 
-<!-- roteador-hibrido -->
-
-As regras decoraram o primeiro conjunto. Mas, quando uma regra dispara, ela acerta 100% das vezes; ela só dispara em 45% das mensagens. Por isso o bot usa as regras quando disparam e a IA no resto. O CI reprova se a precisão das regras cair abaixo de 95%. Fonte: [evals/resultados/2026-12-01-roteamento.md](evals/resultados/2026-12-01-roteamento.md).
+As regras decoraram o primeiro conjunto. Mas, quando uma regra dispara, ela acerta 100% das vezes; ela só dispara em 45% das mensagens. Por isso o bot usa as regras quando disparam e a IA no resto. O CI reprova se a precisão das regras cair abaixo de 95%. Fontes: [só regras](evals/resultados/2026-12-01-roteamento.md) e [regras + IA](evals/resultados/2026-12-01-roteamento-ollama.md).
 
 ### 6. Categorização (regras sem IA, roda no CI)
 
