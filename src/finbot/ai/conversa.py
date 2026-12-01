@@ -10,6 +10,7 @@ from finbot.ai.checagem import numeros_ok, tem_conselho
 from finbot.ai.ferramentas import executar, ferramentas_para
 from finbot.ai.privacidade import Mascara
 from finbot.bot.comandos import TEXTO_AJUDA
+from finbot.engine.resumos import valores_em_reais
 
 MAX_RODADAS = 3
 TEXTO_FORA_ESCOPO = (
@@ -73,7 +74,9 @@ async def responder(sessao: Session, cadeia: CadeiaLLM, pergunta: str, hoje: dat
                 {
                     "type": "tool_result",
                     "tool_use_id": c.id,
-                    "content": json.dumps(mascara.mascarar(res), ensure_ascii=False),
+                    "content": json.dumps(
+                        mascara.mascarar(valores_em_reais(res)), ensure_ascii=False
+                    ),
                 }
             )
         mensagens.append({"role": "assistant", "content": r.conteudo})

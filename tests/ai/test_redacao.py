@@ -77,3 +77,13 @@ def test_numero_no_fim_da_frase_e_reconhecido():
     assert numeros_ok("Foram R$ 640.", {"total": 64000})
     assert numeros_ok("Total: R$ 1.234,56. Ok.", {"total": 123456})
     assert not numeros_ok("Foram R$ 641.", {"total": 64000})
+
+
+async def test_ia_recebe_valores_em_reais_e_percentuais_como_numero(sessao, base):
+    p = Roteiro(_txt("ok"))
+    await redigir(CadeiaLLM([p]), _resumo(sessao))
+    dados = json.loads(p.recebido[0][1][0]["content"])
+    assert dados["total"]["total"].startswith("R$ ")
+    for limite in dados["limites"]:
+        assert limite["gasto"].startswith("R$ ") and limite["limite"].startswith("R$ ")
+        assert isinstance(limite["pct"], int)

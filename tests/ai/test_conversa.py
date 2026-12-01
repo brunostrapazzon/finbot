@@ -43,7 +43,10 @@ async def test_pergunta_chama_ferramenta_e_responde_com_numero_do_motor(sessao, 
     r = await responder(sessao, CadeiaLLM([p]), "quanto gastei com mercado?", HOJE)
     assert r == "Em novembro você gastou R$ 640,00 com Mercado."
     resultado = p.recebido[1][1][-1]["content"][0]
-    assert resultado["type"] == "tool_result" and '"total": 64000' in resultado["content"]
+    assert resultado["type"] == "tool_result"
+    # A IA recebe o valor já em reais: converter centavos seria fazer conta.
+    dados = json.loads(resultado["content"])
+    assert dados["total"] == "R$ 640,00" and isinstance(dados["qtd"], int)
 
 
 async def test_sistema_tem_data_de_hoje(sessao, base):

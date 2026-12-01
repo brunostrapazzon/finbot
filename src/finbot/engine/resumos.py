@@ -112,6 +112,26 @@ def montar_resumo(
     return r
 
 
+# Inteiros que não são dinheiro. Todo outro inteiro dos resultados é valor em centavos.
+NAO_MONETARIOS = frozenset({"qtd", "pct", "dias_restantes"})
+
+
+def valores_em_reais(obj, chave: str = ""):
+    """Cópia do resultado com cada valor em centavos escrito em reais ("R$ 4.372,58").
+
+    É o que vai para a IA: converter centavos seria fazer conta, e a IA não faz conta.
+    """
+    if isinstance(obj, bool):
+        return obj
+    if isinstance(obj, int):
+        return obj if chave in NAO_MONETARIOS else formatar(obj)
+    if isinstance(obj, dict):
+        return {k: valores_em_reais(v, k) for k, v in obj.items()}
+    if isinstance(obj, list | tuple):
+        return [valores_em_reais(v, chave) for v in obj]
+    return obj
+
+
 def valores_monetarios(obj) -> set[str]:
     """Todo inteiro do resumo formatado como R$ (sem sinal), mais os R$ já escritos nos fatos.
 
