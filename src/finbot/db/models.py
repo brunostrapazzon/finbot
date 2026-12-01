@@ -3,7 +3,7 @@ from datetime import date, datetime
 from sqlalchemy import ForeignKey, Index, String, UniqueConstraint, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-FONTES = ("pluggy", "ofx", "manual")
+FONTES = ("pluggy", "ofx", "csv", "manual")
 TIPOS = ("gasto", "receita", "transferencia_interna", "pagamento_fatura")
 
 
