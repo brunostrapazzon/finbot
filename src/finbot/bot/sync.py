@@ -8,6 +8,7 @@ from telegram import Update
 from telegram.ext import Application, ContextTypes
 
 from finbot.bot.categorizacao import processar_resultado
+from finbot.bot.tg import fila, mensagem
 from finbot.ingest.pipeline import ResultadoIngestao
 from finbot.relogio import TZ, hoje
 from finbot.sources.pluggy import ClientePluggy, ConexaoExpirada, sincronizar
@@ -60,19 +61,19 @@ async def job_sync(context: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 def agendar_sync(app: Application) -> None:
-    if app.job_queue.get_jobs_by_name("sync:pluggy"):
+    if fila(app).get_jobs_by_name("sync:pluggy"):
         return
-    app.job_queue.run_daily(job_sync, HORA_SYNC, name="sync:pluggy")
+    fila(app).run_daily(job_sync, HORA_SYNC, name="sync:pluggy")
 
 
 async def comando_sincronizar(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not _configurado(context.application):
-        await update.effective_message.reply_text(
+        await mensagem(update).reply_text(
             "O Pluggy não está configurado (PLUGGY_* no .env). Use /importar com um OFX."
         )
         return
     res = await executar_sync(context.application)
     if res is not None:
-        await update.effective_message.reply_text(
+        await mensagem(update).reply_text(
             f"Sincronizado: {len(res.novas)} novas, {res.repetidas} repetidas."
         )

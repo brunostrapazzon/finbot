@@ -10,15 +10,16 @@ from sqlalchemy.orm import Session
 from telegram.ext import Application, ContextTypes
 
 from finbot.bot.comandos import texto_do_resumo
+from finbot.bot.tg import dados_do_job, fila
 from finbot.db.models import ResumoEnviado
 from finbot.db.session import get_config
 from finbot.engine import consultas
-from finbot.engine.resumos import fato_limite, montar_resumo
+from finbot.engine.resumos import TipoResumo, fato_limite, montar_resumo
 from finbot.periodos import anterior, ciclo_de, resolver
 from finbot.relogio import TZ, agora, hoje
 
 log = logging.getLogger("finbot.agenda")
-TIPOS = ("diario", "semanal", "mensal")
+TIPOS: tuple[TipoResumo, ...] = ("diario", "semanal", "mensal")
 CAMPO = {"diario": "resumo_diario", "semanal": "resumo_semanal", "mensal": "resumo_mensal"}
 
 
@@ -34,7 +35,7 @@ def _hora(hhmm: str) -> time:
 
 def agendar(app: Application) -> None:
     """(Re)cria os jobs de resumo conforme a Config. Pode ser chamada de novo após /config."""
-    jq = app.job_queue
+    jq = fila(app)
     for job in jq.jobs():
         if job.name and job.name.startswith("resumo:"):
             job.schedule_removal()
@@ -51,7 +52,7 @@ def agendar(app: Application) -> None:
 
 
 async def job_resumo(context: ContextTypes.DEFAULT_TYPE) -> None:
-    tipo = context.job.data
+    tipo = dados_do_job(context)
     h = hoje()
     app = context.application
     if tipo == "mensal":
@@ -61,7 +62,7 @@ async def job_resumo(context: ContextTypes.DEFAULT_TYPE) -> None:
     await enviar_resumo(app, tipo, h)
 
 
-async def enviar_resumo(app: Application, tipo: str, dia: date) -> bool:
+async def enviar_resumo(app: Application, tipo: TipoResumo, dia: date) -> bool:
     """Envia o resumo que vence em `dia`. Idempotente por (tipo, período)."""
     with app.bot_data["db"]() as s:
         r = montar_resumo(s, tipo, dia)
@@ -98,7 +99,7 @@ def slot_mais_recente(
     if tipo == "semanal":
         s = d - timedelta(days=(d.weekday() - semana_inicio) % 7)
         return s if (s != d or passou) else s - timedelta(days=7)
-    if inicio_ciclo == d and not passou:
+    if inicio_ciclo == d and not passou and inicio_ciclo_anterior is not None:
         return inicio_ciclo_anterior
     return inicio_ciclo
 
@@ -111,7 +112,7 @@ async def enviar_pendentes(app: Application, momento: datetime) -> list[str]:
         horarios = {t: getattr(cfg, CAMPO[t]) for t in TIPOS}
     atual = resolver("mes_atual", momento.date(), ciclo)
     ant = anterior(atual, ciclo)
-    enviados = []
+    enviados: list[str] = []
     for tipo, hhmm in horarios.items():
         if not hhmm:
             continue

@@ -8,6 +8,7 @@ from pathlib import Path
 
 from telegram.ext import Application, ContextTypes
 
+from finbot.bot.tg import fila
 from finbot.relogio import TZ, hoje
 
 log = logging.getLogger("finbot.backup")
@@ -46,5 +47,5 @@ async def job_backup(context: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 def agendar_backup(app: Application) -> None:
-    if not app.job_queue.get_jobs_by_name("backup"):
-        app.job_queue.run_daily(job_backup, HORA_BACKUP, name="backup")
+    if not fila(app).get_jobs_by_name("backup"):
+        fila(app).run_daily(job_backup, HORA_BACKUP, name="backup")

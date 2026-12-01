@@ -131,9 +131,9 @@ def _expirada(item: dict) -> bool:
     if item.get("status") in STATUS_RECONECTAR:
         return True
     expira = item.get("consentExpiresAt")
-    return bool(expira) and datetime.fromisoformat(expira.replace("Z", "+00:00")) < datetime.now(
-        UTC
-    )
+    if not expira:
+        return False
+    return datetime.fromisoformat(expira.replace("Z", "+00:00")) < datetime.now(UTC)
 
 
 def _mesma_compra(antiga: Transacao, nova: TransacaoNormalizada) -> bool:
