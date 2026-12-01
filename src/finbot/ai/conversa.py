@@ -128,15 +128,18 @@ async def conversar(
             acoes = [a for a in propostas if isinstance(a, AcaoPendente)]
             if acoes:
                 return Resposta(texto_proposta(acoes), [a.id for a in acoes])
+            # nenhuma proposta passou: cada erro volta para a IA corrigir
+            saidas = [p for p in propostas if isinstance(p, dict)]
+        else:
+            # proposta fora da rota de planejamento não existe para a IA
+            saidas = [
+                {"erro": "ferramenta_desconhecida"}
+                if c.nome in PROPOSTAS
+                else executar(sessao, c, hoje)
+                for c in r.chamadas
+            ]
         blocos = []
-        for i, c in enumerate(r.chamadas):
-            if planejamento:
-                res = propostas[i]
-                assert isinstance(res, dict)  # nenhuma proposta passou: só erros
-            elif c.nome in PROPOSTAS:
-                res = {"erro": "ferramenta_desconhecida"}  # fora da rota de planejamento
-            else:
-                res = executar(sessao, c, hoje)
+        for c, res in zip(r.chamadas, saidas, strict=True):
             resultados.append(res)
             blocos.append(
                 {
