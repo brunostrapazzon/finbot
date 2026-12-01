@@ -14,3 +14,4 @@ Cada arquivo registra uma decisão: o contexto, o que foi decidido, as alternati
 | [0008](0008-previsao-de-saldo-pelo-restante-medio.md) | Previsão do saldo do fim do mês pelo restante médio, e não por regressão | Aceita |
 | [0009](0009-roteador-hibrido.md) | Roteador híbrido: regras quando disparam, IA no resto, "gastos" como padrão seguro | Aceita |
 | [0010](0010-fila-de-aprovacao-e-auditoria.md) | A IA só propõe: fila de aprovação humana e auditoria para toda mudança de dados | Aceita |
+| [0011](0011-categorizacao-regras-sugerem-usuario-decide.md) | Categorização: palavras-chave e IA só sugerem; quem decide é o usuário | Aceita |

@@ -173,6 +173,18 @@ A regressão perdeu para o método mais simples: com poucos meses de histórico,
 
 As regras decoraram o primeiro conjunto. Mas, quando uma regra dispara, ela acerta 100% das vezes; ela só dispara em 45% das mensagens. Por isso o bot usa as regras quando disparam e a IA no resto. O CI reprova se a precisão das regras cair abaixo de 95%. Fonte: [evals/resultados/2026-12-01-roteamento.md](evals/resultados/2026-12-01-roteamento.md).
 
+### 6. Categorização (regras sem IA, roda no CI)
+
+200 descrições fictícias rotuladas, 100 de ajuste e 100 de teste ([ADR 0011](docs/adr/0011-categorizacao-regras-sugerem-usuario-decide.md)). No bot, palavras-chave e IA só **sugerem**; a categoria só é gravada quando o usuário escolhe.
+
+| Método | Acurácia no teste | Custo por 1.000 transações |
+|---|---|---|
+| Só palavras-chave (cobrem 91%; o resto vira Outros) | 98% | 0 chamadas |
+
+<!-- categorizacao-ia -->
+
+O número das regras é otimista: elas e o conjunto de teste foram escritos pela mesma pessoa. Fonte: [evals/resultados/2026-12-01-categorizacao.md](evals/resultados/2026-12-01-categorizacao.md).
+
 ## Decisões de arquitetura
 
 As decisões estão registradas como ADRs em [docs/adr](docs/adr/README.md): por que a IA não calcula, por que SQL e não busca vetorial para gastos, ferramentas x texto para SQL, as três camadas do SQL, a máscara de dados pessoais, SQLite em produção com PostgreSQL no CI, e por que uma regra e um método simples venceram os modelos de ML nos evals, o roteador híbrido e a fila de aprovação.
