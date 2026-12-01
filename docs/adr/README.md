@@ -10,3 +10,5 @@ Cada arquivo registra uma decisão: o contexto, o que foi decidido, as alternati
 | [0004](0004-texto-para-sql-em-tres-camadas.md) | Texto para SQL protegido em três camadas independentes | Aceita |
 | [0005](0005-mascara-reversivel-de-dados-pessoais.md) | Máscara reversível de dados pessoais antes de qualquer chamada à IA | Aceita |
 | [0006](0006-sqlite-em-producao-postgres-no-ci.md) | SQLite em produção, PostgreSQL suportado e testado no CI | Aceita |
+| [0007](0007-anomalias-por-regra-medida-contra-isolation-forest.md) | Gastos fora do padrão: regra simples, escolhida contra o Isolation Forest num eval | Aceita |
+| [0008](0008-previsao-de-saldo-pelo-restante-medio.md) | Previsão do saldo do fim do mês pelo restante médio, e não por regressão | Aceita |

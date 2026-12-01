@@ -55,6 +55,7 @@ def montar_app(
         ("limite", comandos.limite),
         ("meta", comandos.meta),
         ("metas", comandos.metas),
+        ("previsao", comandos.previsao),
         ("resumo", comandos.resumo),
         ("desfazer", comandos.desfazer),
         ("pendentes", pendentes),
