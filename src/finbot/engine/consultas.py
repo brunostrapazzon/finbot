@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from finbot.db.models import Categoria, Meta, Transacao
 from finbot.db.session import get_config
-from finbot.ingest.classificar import normalizar_estabelecimento
+from finbot.ingest.classificar import normalizar_estabelecimento, parece_pessoa
 from finbot.periodos import Intervalo, anterior, ciclo_de, dias_restantes, resolver
 
 
@@ -222,13 +222,26 @@ def status_metas(sessao: Session, periodo_id: str, hoje: date) -> list[dict]:
 def maiores_gastos(sessao: Session, periodo_id: str, hoje: date, n: int = 5) -> list[dict]:
     iv = _intervalo(sessao, periodo_id, hoje)
     linhas = sessao.execute(
-        select(Transacao.data, Transacao.estabelecimento, Transacao.valor, Categoria.nome)
+        select(
+            Transacao.data,
+            Transacao.estabelecimento,
+            Transacao.valor,
+            Categoria.nome,
+            Transacao.descricao,
+        )
         .outerjoin(Categoria, Categoria.id == Transacao.categoria_id)
         .where(_no_periodo(iv), Transacao.tipo == "gasto")
         .order_by(Transacao.valor, Transacao.data)
         .limit(max(1, min(n, 20)))
     ).all()
     return [
-        {"data": d.isoformat(), "estabelecimento": e, "valor": -v, "categoria": c}
-        for d, e, v, c in linhas
+        {
+            "data": d.isoformat(),
+            "estabelecimento": e,
+            "valor": -v,
+            "categoria": c,
+            # nome de pessoa: a camada de IA troca por um apelido antes de enviar
+            "pessoa": parece_pessoa(desc, e),
+        }
+        for d, e, v, c, desc in linhas
     ]

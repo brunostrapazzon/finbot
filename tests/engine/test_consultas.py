@@ -79,12 +79,14 @@ def test_maiores_gastos(sessao, base):
             "estabelecimento": "MERCADO BOM",
             "valor": 40000,
             "categoria": "Mercado",
+            "pessoa": False,
         },
         {
             "data": "2026-11-15",
             "estabelecimento": "MERCADO BOM",
             "valor": 24000,
             "categoria": "Mercado",
+            "pessoa": False,
         },
     ]
 
