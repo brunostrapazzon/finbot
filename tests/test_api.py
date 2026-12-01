@@ -12,7 +12,7 @@ from finbot.db.session import criar_engine, init_db, sessionmaker_para
 from tests.ai.test_conversa import Roteiro, chamada, texto
 from tests.conftest import URL_TESTE
 
-TOKEN = "segredo-de-teste-123"
+TOKEN = "segredo-de-teste-com-32-caracteres-ou-mais"
 HOJE = date(2026, 11, 22)
 
 
@@ -37,9 +37,10 @@ def _cliente(fabrica, cadeia=None) -> TestClient:
     return TestClient(api, headers={"Authorization": f"Bearer {TOKEN}"})
 
 
-def test_sem_token_configurado_nao_sobe(fabrica):
+@pytest.mark.parametrize("token", ["", "curto-demais", "x" * 31])
+def test_sem_token_forte_nao_sobe(fabrica, token):
     with pytest.raises(ValueError, match="API_TOKEN"):
-        criar_api(fabrica, "", cadeia=None)
+        criar_api(fabrica, token, cadeia=None)
 
 
 @pytest.mark.parametrize(

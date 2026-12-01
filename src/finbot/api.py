@@ -2,8 +2,8 @@
 
 Serve para um cliente web ou para um webhook (WhatsApp, n8n) no futuro. Segurança:
 
-- não sobe sem API_TOKEN; toda rota, menos /saude, exige "Authorization: Bearer <token>",
-  comparado em tempo constante;
+- não sobe sem API_TOKEN de 32+ caracteres; toda rota, menos /saude, exige
+  "Authorization: Bearer <token>", comparado em tempo constante;
 - escuta só em 127.0.0.1 por padrão. Para expor, use um proxy com HTTPS na frente;
 - a API não tem rota que mude dados direto: mudanças só pela fila (/acoes/{id}/aprovar), e a
   auditoria registra "api" como quem aprovou.
@@ -32,6 +32,8 @@ from finbot.ml.previsao import prever_saldo
 from finbot.periodos import ciclo_de, resolver
 from finbot.relogio import hoje as hoje_real
 
+# Token aleatório de 32+ caracteres: adivinhar por tentativa e erro fica inviável.
+MIN_TOKEN = 32
 TIPOS_RESUMO: dict[str, tuple[TipoResumo, str]] = {
     "dia": ("diario", "dia_atual"),
     "semana": ("semanal", "semana_atual"),
@@ -75,8 +77,11 @@ def criar_api(
     cadeia: CadeiaLLM | None,
     hoje: Callable[[], date] = hoje_real,
 ) -> FastAPI:
-    if not token:
-        raise ValueError("Defina API_TOKEN no .env: a API não sobe sem token.")
+    if len(token) < MIN_TOKEN:
+        raise ValueError(
+            f"Defina API_TOKEN no .env com {MIN_TOKEN} caracteres ou mais: a API não sobe sem um "
+            "token forte."
+        )
     api = FastAPI(title="finbot", version="0.1.0")
 
     def autenticar(request: Request) -> None:

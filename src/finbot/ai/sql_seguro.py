@@ -76,7 +76,8 @@ def validar(sql: str, dialeto: str) -> str:
     for funcao in raiz.find_all(exp.Anonymous):
         if funcao.name.lower() not in FUNCOES_LIVRES:
             raise SqlRecusado(f"função não permitida: {funcao.name}")
-    return f"SELECT * FROM ({texto}) AS consulta LIMIT {LIMITE_LINHAS}"
+    # nosec B608: o texto já passou pelo validador acima, e a execução é só leitura (ADR 0004).
+    return f"SELECT * FROM ({texto}) AS consulta LIMIT {LIMITE_LINHAS}"  # nosec B608
 
 
 def _valor(v: Any) -> Any:
