@@ -6,6 +6,7 @@ from sqlalchemy import select
 
 from finbot.db.models import Categoria, Meta, Transacao
 from finbot.db.session import sessionmaker_para
+from finbot.dinheiro import formatar
 from tests.bot.conftest import msg
 
 
@@ -142,3 +143,22 @@ async def test_ajuda_lista_todos_os_comandos(bot_app):
     texto = bot_app.fake.textos()[-1]
     for cmd in ("/desfazer", "/pendentes", "/sincronizar", "/resumo", "/importar", "/config"):
         assert cmd in texto
+
+
+async def test_previsao_sem_historico(bot_app):
+    await enviar(bot_app, "/previsao")
+    assert "Ainda não há meses anteriores" in bot_app.fake.textos()[0]
+
+
+async def test_previsao_com_historico(bot_app, db):
+    from finbot.ml.previsao import prever_saldo
+    from finbot.seed import popular
+
+    with db() as s:
+        popular(s, date(2026, 11, 25))
+        p = prever_saldo(s, date(2026, 11, 25))
+    await enviar(bot_app, "/previsao")
+    texto = bot_app.fake.textos()[0]
+    assert "Previsão para o fim do mês" in texto
+    assert formatar(p["previsto"]) in texto and formatar(p["erro_medio"]) in texto
+    assert "11 meses" in texto

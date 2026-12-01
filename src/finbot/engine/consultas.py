@@ -182,6 +182,11 @@ def entradas_saidas(sessao: Session, periodo_id: str, hoje: date) -> dict:
     return _entradas_saidas(sessao, iv)
 
 
+def saldo_intervalo(sessao: Session, inicio: date, fim: date) -> int:
+    """Entradas menos saídas em [inicio, fim), com as mesmas regras de soma dos resumos."""
+    return _entradas_saidas(sessao, Intervalo(inicio, fim, "intervalo"))["saldo"]
+
+
 def _entradas_saidas(sessao: Session, iv: Intervalo) -> dict:
     entradas = sessao.scalar(
         select(func.coalesce(func.sum(Transacao.valor), 0)).where(

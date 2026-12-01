@@ -12,6 +12,7 @@ from finbot.dinheiro import formatar, parse_valor
 from finbot.engine import consultas
 from finbot.engine.resumos import TipoResumo, fato_meta, montar_resumo
 from finbot.ingest.pipeline import ingerir
+from finbot.ml.previsao import prever_saldo
 from finbot.relogio import hoje
 from finbot.sources.manual import ErroLancamento, parse_lancamento
 
@@ -25,6 +26,7 @@ TEXTO_AJUDA = (
     "• /categoria nova Nome · /categorias\n"
     "• /limite Categoria 800 · /limite Categoria remover\n"
     "• /meta gasto Categoria 300 · /meta economia 500 · /metas\n"
+    "• /previsao: estimativa do saldo no fim do mês\n"
     "• /importar: mande o extrato do banco em .ofx ou .csv\n"
     "• /config: ciclo do mês, horários e % de alerta\n"
     "• Perguntas: 'quanto gastei com mercado esse mês?'\n"
@@ -151,6 +153,28 @@ async def metas(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         )
         return
     await _responder(update, "Metas do mês:\n" + "\n".join(f"• {fato_meta(m)}" for m in status))
+
+
+def texto_previsao(p: dict) -> str:
+    if p["previsto"] is None:
+        return "Ainda não há meses anteriores para prever o saldo do fim do mês."
+    linhas = [
+        f"Saldo do mês até ontem: {formatar(p['saldo_ate_ontem'])}",
+        f"Previsão para o fim do mês: {formatar(p['previsto'])}",
+        f"É uma estimativa feita com os últimos {p['meses']} meses, não uma garantia.",
+    ]
+    if p["erro_medio"] is not None:
+        linhas.append(
+            "Prevendo os meses passados do mesmo jeito, ela errou em média "
+            f"{formatar(p['erro_medio'])}."
+        )
+    return "\n".join(linhas)
+
+
+async def previsao(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    with context.bot_data["db"]() as s:
+        p = prever_saldo(s, hoje())
+    await _responder(update, texto_previsao(p))
 
 
 async def texto_do_resumo(app: Application, resumo: dict) -> str:

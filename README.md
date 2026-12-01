@@ -102,9 +102,32 @@ Como ler:
 
 Claude e Groq ainda não foram medidos: isso depende das chaves de API.
 
+### 3. Gastos fora do padrão (sem IA, roda no CI)
+
+O resumo avisa quando um gasto passa muito do normal daquele lugar. Uma regra simples foi comparada com um Isolation Forest (scikit-learn) usando como gabarito as anomalias plantadas na base fictícia. O parâmetro de cada método foi escolhido em 10 bases e o resultado vem de outras 20, que o ajuste não viu ([ADR 0007](docs/adr/0007-anomalias-por-regra-medida-contra-isolation-forest.md)):
+
+| Método | Precisão | Recall | F1 | Falsos alarmes |
+|---|---|---|---|---|
+| **Regra: valor > 4 x a referência** (usada no bot) | 96% | 100% | **98%** | 5 |
+| Isolation Forest (contaminação 2%) | 88% | 100% | 93% | 17 |
+
+Fonte: [evals/resultados/2026-12-01-anomalias.md](evals/resultados/2026-12-01-anomalias.md). O CI reprova se o F1 do bot cair abaixo de 90%.
+
+### 4. Previsão do saldo do fim do mês (sem IA, roda no CI)
+
+O comando `/previsao` estima o saldo do mês. Backtest em 20 bases fictícias: cada mês é previsto só com os meses anteriores ([ADR 0008](docs/adr/0008-previsao-de-saldo-pelo-restante-medio.md)):
+
+| Método | Erro médio no dia 10 | Erro médio no dia 25 | Erro médio geral |
+|---|---|---|---|
+| Ingênua (média dos meses anteriores) | R$ 737,01 | R$ 737,01 | R$ 737,01 |
+| **Saldo até agora + restante médio** (usado no bot) | R$ 651,98 | R$ 242,85 | **R$ 584,98** |
+| Regressão linear | R$ 884,18 | R$ 334,44 | R$ 700,73 |
+
+A regressão perdeu para o método mais simples: com poucos meses de histórico, ela se ajusta ao ruído. Fonte: [evals/resultados/2026-12-01-previsao.md](evals/resultados/2026-12-01-previsao.md). O CI reprova se o bot errar mais que a previsão ingênua.
+
 ## Decisões de arquitetura
 
-As decisões estão registradas como ADRs em [docs/adr](docs/adr/README.md): por que a IA não calcula, por que SQL e não busca vetorial para gastos, ferramentas x texto para SQL, as três camadas do SQL, a máscara de dados pessoais e SQLite em produção com PostgreSQL no CI.
+As decisões estão registradas como ADRs em [docs/adr](docs/adr/README.md): por que a IA não calcula, por que SQL e não busca vetorial para gastos, ferramentas x texto para SQL, as três camadas do SQL, a máscara de dados pessoais, SQLite em produção com PostgreSQL no CI, e por que uma regra e um método simples venceram os modelos de ML nos evals.
 
 ## Banco de dados
 
@@ -136,4 +159,4 @@ python -m uv run python -m finbot
 
 ## Stack
 
-Python 3.12 · python-telegram-bot 22 · SQLAlchemy 2 + Alembic · SQLite e PostgreSQL · sqlglot · httpx · SDKs `anthropic` e `openai` (Groq/Ollama) · pytest, mypy e ruff · GitHub Actions · Docker.
+Python 3.12 · python-telegram-bot 22 · SQLAlchemy 2 + Alembic · SQLite e PostgreSQL · sqlglot · scikit-learn · httpx · SDKs `anthropic` e `openai` (Groq/Ollama) · pytest, mypy e ruff · GitHub Actions · Docker.
