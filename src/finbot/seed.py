@@ -1,4 +1,4 @@
-"""Base fictícia e determinística (~4 meses) para demo, evals e o repositório público.
+"""Base fictícia e determinística (12 meses) para demo, evals e o repositório público.
 
 Nenhum nome real: estabelecimentos e pessoas são inventados.
 Uso: python -m finbot.seed --db sqlite:///data/demo.db --hoje 2026-11-25
@@ -8,9 +8,10 @@ import argparse
 import random
 from datetime import date, timedelta
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from finbot.db.models import Categoria, Meta, RegraCategorizacao
+from finbot.db.models import Categoria, Meta, RegraCategorizacao, Transacao
 from finbot.db.session import criar_engine, init_db, sessionmaker_para
 from finbot.ingest.pipeline import ingerir
 from finbot.sources.base import TransacaoNormalizada
@@ -42,13 +43,27 @@ GASTOS = {
     "FARMACIA SAUDE MAIS": ("Saúde", 20, 120, 1),
 }
 SEM_REGRA = ["PADARIA NOVA ERA", "LOJA DE PRESENTES ALFA", "BANCA DO ZE"]
+# Pix mensal para uma pessoa fictícia (diarista): exercita a máscara de privacidade.
+PIX_PESSOA = ("PIX ENVIADO JOAO EXEMPLO", "JOAO EXEMPLO", "Casa", 300)
+
+# Gabarito da detecção de anomalias (Fase 7): gastos fora do padrão, plantados de propósito.
+# (meses atrás, dia, descrição, valor em reais)
+ANOMALIAS = [
+    (9, 14, "RESTAURANTE SABOR CASEIRO", 890.00),
+    (7, 9, "UBER TRIP", 380.00),
+    (5, 20, "MERCADO BOA COMPRA", 1950.00),
+    (3, 8, "JOALHERIA BRILHO FICTICIA", 2400.00),
+    (2, 17, "BAR DO PORTO", 1200.00),
+    (1, 22, "POSTO ESTRELA", 900.00),
+]
+PREFIXO_ANOMALIA = "seed-anom-"
 
 
 def _centavos(reais: float) -> int:
     return int(round(reais * 100))
 
 
-def popular(sessao: Session, hoje: date, semente: int = 42, meses: int = 4) -> None:
+def popular(sessao: Session, hoje: date, semente: int = 42, meses: int = 12) -> None:
     rnd = random.Random(semente)
     ids = {}
     for nome, limite in CATEGORIAS.items():
@@ -59,6 +74,7 @@ def popular(sessao: Session, hoje: date, semente: int = 42, meses: int = 4) -> N
     for estab, (cat, *_) in GASTOS.items():
         sessao.add(RegraCategorizacao(padrao=estab, categoria_id=ids[cat]))
     sessao.add(RegraCategorizacao(padrao="PESSOA FICTICIA", tipo="transferencia_interna"))
+    sessao.add(RegraCategorizacao(padrao=PIX_PESSOA[1], categoria_id=ids[PIX_PESSOA[2]]))
     sessao.add_all(
         [
             Meta(descricao="guardar R$ 1.000,00", tipo="economia", valor=100000),
@@ -92,6 +108,7 @@ def popular(sessao: Session, hoje: date, semente: int = 42, meses: int = 4) -> N
         add(mes.replace(day=5), 650000, "SALARIO EMPRESA FICTICIA LTDA")
         add(mes.replace(day=10), -_centavos(rnd.uniform(1800, 2600)), "PAGAMENTO FATURA CARTAO")
         add(mes.replace(day=6), -100000, "PIX ENVIADO PESSOA FICTICIA")
+        add(mes.replace(day=15), -_centavos(PIX_PESSOA[3]), PIX_PESSOA[0])
         for estab, (_, vmin, vmax, vezes) in GASTOS.items():
             for _ in range(vezes):
                 dia = mes.replace(day=rnd.randint(1, dias))
@@ -116,7 +133,31 @@ def popular(sessao: Session, hoje: date, semente: int = 42, meses: int = 4) -> N
             d = (d.replace(day=28) + timedelta(days=4)).replace(day=15)
         add(d, -45000, f"LOJA DE MOVEIS FICTICIA {i + 1}/10", "cartao", parcela=f"{i + 1}/10")
 
+    mes_atual = date(hoje.year, hoje.month, 1)
+    for i, (meses_atras, dia, desc, reais) in enumerate(ANOMALIAS, start=1):
+        m = mes_atual
+        for _ in range(meses_atras):
+            m = (m - timedelta(days=1)).replace(day=1)
+        d = m.replace(day=dia)
+        if d <= hoje:
+            itens.append(
+                TransacaoNormalizada(
+                    "pluggy", f"{PREFIXO_ANOMALIA}{i:02d}", d, -_centavos(reais), desc, "cartao"
+                )
+            )
+
     ingerir(sessao, itens)
+
+
+def ids_anomalias(sessao: Session) -> list[int]:
+    """Ids das anomalias plantadas: o gabarito para avaliar a detecção."""
+    return list(
+        sessao.scalars(
+            select(Transacao.id).where(
+                Transacao.fonte == "pluggy", Transacao.id_externo.startswith(PREFIXO_ANOMALIA)
+            )
+        )
+    )
 
 
 def main() -> None:
