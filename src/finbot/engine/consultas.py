@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from finbot.db.models import Categoria, Meta, Transacao
 from finbot.db.session import get_config
-from finbot.ingest.classificar import normalizar_estabelecimento, parece_pessoa
+from finbot.ingest.classificar import normalizar_estabelecimento
 from finbot.periodos import Intervalo, anterior, ciclo_de, dias_restantes, resolver
 
 
@@ -227,7 +227,7 @@ def maiores_gastos(sessao: Session, periodo_id: str, hoje: date, n: int = 5) -> 
             Transacao.estabelecimento,
             Transacao.valor,
             Categoria.nome,
-            Transacao.descricao,
+            Transacao.pessoa,
         )
         .outerjoin(Categoria, Categoria.id == Transacao.categoria_id)
         .where(_no_periodo(iv), Transacao.tipo == "gasto")
@@ -241,7 +241,7 @@ def maiores_gastos(sessao: Session, periodo_id: str, hoje: date, n: int = 5) -> 
             "valor": -v,
             "categoria": c,
             # nome de pessoa: a camada de IA troca por um apelido antes de enviar
-            "pessoa": parece_pessoa(desc, e),
+            "pessoa": pessoa,
         }
-        for d, e, v, c, desc in linhas
+        for d, e, v, c, pessoa in linhas
     ]

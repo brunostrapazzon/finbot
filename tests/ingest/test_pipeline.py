@@ -138,6 +138,10 @@ def test_data_a_dois_dias_nao_e_suspeita(sessao):
         ("Padaria São João", "PADARIA SAO JOAO"),
         ("ESTORNO IFOOD", "IFOOD"),
         ("UBER *TRIP 12345678", "UBER TRIP"),
+        ("PIX ENVIADO MARIA SOUZA CPF 123.456.789-09 AG 0001 CC 98765-4", "MARIA SOUZA"),
+        ("PAG*LOJA 3 IRMAOS CNPJ 12.345.678/0001-90", "LOJA 3 IRMAOS"),
+        ("PIX ENVIADO JOAO LIMA TEL (51) 99876-5432", "JOAO LIMA"),
+        ("PIX ENVIADO ANA PAZ ana.paz@exemplo.com", "ANA PAZ"),
     ],
 )
 def test_normalizar_estabelecimento(bruto, esperado):
@@ -174,3 +178,15 @@ def test_mesmo_valor_mesmo_dia_outra_fonte_vira_suspeita_mesmo_com_nome_diferent
 def test_nome_diferente_em_outro_dia_nao_e_suspeita(sessao):
     ingerir(sessao, [tn("LOJA A", -12345, dia=10, fonte="pluggy")])
     assert ingerir(sessao, [tn("LOJA B", -12345, dia=11)]).suspeitas == []
+
+
+def test_ingestao_marca_pix_para_pessoa(sessao):
+    r = ingerir(
+        sessao,
+        [
+            tn("PIX ENVIADO MARIA SOUZA", -5000),
+            tn("PIX ENVIADO PADARIA LTDA", -900),
+            tn("UBER TRIP", -1890),
+        ],
+    )
+    assert [_get(sessao, i).pessoa for i in r.novas] == [True, False, False]

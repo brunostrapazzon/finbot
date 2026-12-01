@@ -1,4 +1,9 @@
-"""Ambiente do Alembic. Usa a conexão que migrar() passa; na linha de comando, a DATABASE_URL."""
+"""Ambiente do Alembic. Usa a conexão que migrar() passa; na linha de comando, a DATABASE_URL.
+
+ATENÇÃO (SQLite): o modo batch recria a tabela a partir do que o SQLite consegue ler, e ele não
+lê índices de expressão. Uma migration em batch sobre `categorias` perderia o índice
+uq_categorias_nome_lower: recrie-o na própria migration.
+"""
 
 import os
 

@@ -13,9 +13,10 @@ from finbot.ai.conversa import responder
 from finbot.ai.privacidade import Mascara
 from finbot.ai.provider import ChamadaFerramenta, RespostaLLM
 from finbot.ai.redacao import redigir
-from finbot.db.models import Transacao
 from finbot.engine.resumos import montar_resumo
 from finbot.ingest.classificar import parece_pessoa
+from finbot.ingest.pipeline import ingerir
+from finbot.sources.base import TransacaoNormalizada
 from tests.base_dados import HOJE
 
 DADOS_PESSOAIS = ["MARIA", "SOUZA", "123.456.789-09", "12345678909", "98765-4"]
@@ -81,19 +82,20 @@ def test_parece_pessoa(descricao, estab, esperado):
 
 
 def _pix_para_maria(sessao):
-    sessao.add(
-        Transacao(
-            fonte="ofx",
-            id_externo="pix-maria",
-            data=date(2026, 11, 20),
-            valor=-90000,
-            descricao="PIX ENVIADO MARIA SOUZA CPF 123.456.789-09 AG 0001 CC 98765-4",
-            estabelecimento="MARIA SOUZA",
-            tipo="gasto",
-            conta="corrente",
-        )
+    """Entra pela ingestão, como qualquer transação real: é ela que marca `pessoa`."""
+    ingerir(
+        sessao,
+        [
+            TransacaoNormalizada(
+                "ofx",
+                "pix-maria",
+                date(2026, 11, 20),
+                -90000,
+                "PIX ENVIADO MARIA SOUZA CPF 123.456.789-09 AG 0001 CC 98765-4",
+                "corrente",
+            )
+        ],
     )
-    sessao.commit()
 
 
 class Espiao:
