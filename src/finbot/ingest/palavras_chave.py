@@ -20,11 +20,11 @@ _REGRAS: list[tuple[str, str]] = [
         "Assinaturas",
         r"NETFLIX|SPOTIFY|AMAZON PRIME|PRIME VIDEO|DISNEY|YOUTUBE|APPLE\.COM|ICLOUD|MICROSOFT"
         r"|DROPBOX|GLOBOPLAY|\bHBO\b|DEEZER|PARAMOUNT|GOOGLE ONE|CANVA|CHATGPT|OPENAI"
-        r"|ASSINATURA|PREMIUM|CLUBE",
+        r"|AMAZON MUSIC|ASSINATURA|PREMIUM|CLUBE",
     ),
     (
         "Outros",
-        r"MERCADO ?LIVRE|MERCADOPAGO|SHOPEE|ALIEXPRESS|AMAZON|MAGAZINE|AMERICANAS|PET\b|PETZ"
+        r"MERCADO ?LIVRE|MERCADO ?PAGO|SHOPEE|ALIEXPRESS|AMAZON|MAGAZINE|AMERICANAS|PET\b|PETZ"
         r"|PETLOVE|COBASI|VETERINARI|TARIFA|ANUIDADE|JUROS|\bIOF\b|IPTU|IPVA|DARF|IMPOSTO"
         r"|RECEITA FEDERAL|FACULDADE|ESCOLA|CURSO|LIVRARIA|LIVROS|PAPELARIA|DOACAO",
     ),
@@ -44,7 +44,7 @@ _REGRAS: list[tuple[str, str]] = [
     (
         "Lazer",
         r"CINEMA|CINEMARK|CINEPOLIS|KINOPLEX|\bUCI\b|\bBAR\b|BOTECO|CHOPERIA|PETISCARIA"
-        r"|INGRESSO|SYMPLA|TICKETMASTER|EVENTIM|SHOW|STEAM|PLAYSTATION|NINTENDO|XBOX"
+        r"|INGRESSO|SYMPLA|TICKETMASTER|EVENTIM|\bSHOW\b|STEAM|PLAYSTATION|NINTENDO|XBOX"
         r"|BOOKING|HOTEL|AIRBNB|AIRLINES|LINHAS AEREAS|LATAM|\bGOL\b|PARQUE|BOLICHE"
         r"|TEATRO|MUSEU",
     ),
@@ -72,14 +72,14 @@ _COMPILADAS = [(cat, re.compile(padrao)) for cat, padrao in _REGRAS]
 CATEGORIAS = tuple(dict.fromkeys(cat for cat, _ in _REGRAS))
 
 
-def _sem_acento(texto: str) -> str:
+def sem_acento(texto: str) -> str:
     decomposto = unicodedata.normalize("NFKD", texto)
     return "".join(c for c in decomposto if not unicodedata.combining(c)).upper()
 
 
 def sugerir_categoria(descricao: str) -> str | None:
     """Nome da categoria sugerida, ou None se nenhuma palavra-chave casar."""
-    texto = _sem_acento(descricao)
+    texto = sem_acento(descricao)
     for categoria, padrao in _COMPILADAS:
         if padrao.search(texto):
             return categoria

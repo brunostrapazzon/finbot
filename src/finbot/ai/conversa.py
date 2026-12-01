@@ -77,10 +77,21 @@ class Resposta:
     acoes: list[int] = field(default_factory=list)
 
 
-def texto_proposta(acoes: list[AcaoPendente]) -> str:
-    """Texto fixo, montado pelo código: a IA não redige a confirmação, então não diz "já fiz"."""
+def texto_proposta(acoes: list[AcaoPendente], erros: list[dict] | None = None) -> str:
+    """Texto fixo, montado pelo código: a IA não redige a confirmação, então não diz "já fiz".
+
+    Se parte dos pedidos falhou, o usuário fica sabendo: não some em silêncio.
+    """
     itens = "; ".join(a.descricao for a in acoes)
-    return f"Preparei: {itens}. Só faço depois que você confirmar."
+    texto = f"Preparei: {itens}. Só faço depois que você confirmar."
+    if erros:
+        # Mensagens de AcaoInvalida são frases; códigos internos viram um aviso genérico.
+        motivos = [
+            m if " " in m else "um dos pedidos veio com dados inválidos."
+            for m in (str(e.get("erro", "")) for e in erros)
+        ]
+        texto += " Não preparei o resto: " + " ".join(motivos)
+    return texto
 
 
 async def responder(sessao: Session, cadeia: CadeiaLLM, pergunta: str, hoje: date) -> str:
@@ -127,7 +138,8 @@ async def conversar(
             propostas = [propor_de_chamada(sessao, c) for c in r.chamadas]
             acoes = [a for a in propostas if isinstance(a, AcaoPendente)]
             if acoes:
-                return Resposta(texto_proposta(acoes), [a.id for a in acoes])
+                erros = [p for p in propostas if isinstance(p, dict)]
+                return Resposta(texto_proposta(acoes, erros), [a.id for a in acoes])
             # nenhuma proposta passou: cada erro volta para a IA corrigir
             saidas = [p for p in propostas if isinstance(p, dict)]
         else:

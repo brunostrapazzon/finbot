@@ -104,3 +104,17 @@ async def test_previsao_e_fora_do_padrao(fabrica):
         assert r.structured_content["periodo"]["id"] == "mes:2026-11"
         r = await cliente.call_tool("gastos_fora_do_padrao", {"periodo_id": "mes_atual"})
         assert r.structured_content == {"itens": []}
+
+
+async def test_apelido_de_pessoa_e_estavel_entre_chamadas(fabrica):
+    with fabrica() as s:
+        _pix_para_maria(s)
+        s.commit()
+    async with _cliente(fabrica) as c:
+        args = {"periodo_id": "mes_atual", "n": 10}
+        a = await c.call_tool("maiores_gastos", args)
+        b = await c.call_tool("maiores_gastos", args)
+    assert str(a.structured_content).count("PESSOA_1") == str(b.structured_content).count(
+        "PESSOA_1"
+    )
+    assert "PESSOA_2" not in str(b.structured_content)

@@ -6,6 +6,7 @@ from finbot.acoes import pendentes
 from finbot.ai.cadeia import CadeiaLLM
 from finbot.ai.conversa import TEXTO_DUVIDAS, TEXTO_FORA_ESCOPO, conversar
 from finbot.ai.ferramentas import PROPOSTAS, ferramentas_para
+from finbot.ai.provider import ChamadaFerramenta, RespostaLLM
 from finbot.db.models import Categoria
 from tests.ai.test_conversa import Roteiro, chamada, texto
 from tests.base_dados import HOJE
@@ -74,3 +75,36 @@ async def test_na_rota_de_gastos_proposta_nao_existe(sessao, base):
     r = await conversar(sessao, CadeiaLLM([p]), "qualquer coisa", HOJE, rota="gastos")
     assert r.acoes == [] and pendentes(sessao) == []
     assert "ferramenta_desconhecida" in p.recebido[1][1][-1]["content"][0]["content"]
+
+
+async def test_valor_infinito_ou_nan_e_recusado_sem_quebrar(sessao, base):
+    for valor in (float("inf"), float("nan")):
+        p = Roteiro(
+            chamada("propor_limite", categoria="Mercado", valor_reais=valor),
+            texto("Não entendi o valor."),
+        )
+        r = await conversar(sessao, CadeiaLLM([p]), "muda o limite de mercado", HOJE)
+        assert r.acoes == []
+    assert pendentes(sessao) == []
+
+
+async def test_proposta_com_erro_e_avisada_junto_com_a_que_deu_certo(sessao, base):
+    p = Roteiro(
+        RespostaLLM(
+            None,
+            [
+                ChamadaFerramenta(
+                    "a", "propor_limite", {"categoria": "Mercado", "valor_reais": 900}
+                ),
+                ChamadaFerramenta(
+                    "b", "propor_limite", {"categoria": "Investimentos", "valor_reais": 500}
+                ),
+            ],
+            "fake",
+            1,
+            [],
+        )
+    )
+    r = await conversar(sessao, CadeiaLLM([p]), "muda o limite de mercado e investimentos", HOJE)
+    assert len(r.acoes) == 1
+    assert "Não preparei" in r.texto and "Investimentos não existe" in r.texto

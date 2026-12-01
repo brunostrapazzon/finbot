@@ -13,7 +13,7 @@ from finbot.ingest.classificar import (
     parece_pessoa,
 )
 from finbot.ingest.dedup import achar_suspeita
-from finbot.ingest.palavras_chave import sugerir_categoria
+from finbot.ingest.palavras_chave import sem_acento, sugerir_categoria
 from finbot.sources.base import TransacaoNormalizada
 
 
@@ -32,15 +32,18 @@ def precisa_categoria(tx: Transacao) -> bool:
 
 
 def _sugestao(descricao: str, categorias: dict[str, str]) -> str | None:
-    """Palavra-chave que aponta para uma categoria que o usuário tem (com a grafia dele)."""
+    """Palavra-chave que aponta para uma categoria que o usuário tem (com a grafia dele).
+
+    Compara sem acento e sem caixa: "Saude" do usuário recebe a sugestão "Saúde".
+    """
     sugerida = sugerir_categoria(descricao)
-    return categorias.get(sugerida.lower()) if sugerida else None
+    return categorias.get(sem_acento(sugerida)) if sugerida else None
 
 
 def ingerir(sessao: Session, itens: Iterable[TransacaoNormalizada]) -> ResultadoIngestao:
     res = ResultadoIngestao()
     regras = sessao.scalars(select(RegraCategorizacao)).all()
-    categorias = {n.lower(): n for n in sessao.scalars(select(Categoria.nome))}
+    categorias = {sem_acento(n): n for n in sessao.scalars(select(Categoria.nome))}
     vistos: set[tuple[str, str]] = set()
     for t in itens:
         chave = (t.fonte, t.id_externo)
