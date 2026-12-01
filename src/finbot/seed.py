@@ -134,11 +134,11 @@ def popular(sessao: Session, hoje: date, semente: int = 42, meses: int = 12) -> 
         add(d, -45000, f"LOJA DE MOVEIS FICTICIA {i + 1}/10", "cartao", parcela=f"{i + 1}/10")
 
     mes_atual = date(hoje.year, hoje.month, 1)
-    for i, (meses_atras, dia, desc, reais) in enumerate(ANOMALIAS, start=1):
+    for i, (meses_atras, dia_do_mes, desc, reais) in enumerate(ANOMALIAS, start=1):
         m = mes_atual
         for _ in range(meses_atras):
             m = (m - timedelta(days=1)).replace(day=1)
-        d = m.replace(day=dia)
+        d = m.replace(day=dia_do_mes)
         if d <= hoje:
             itens.append(
                 TransacaoNormalizada(
