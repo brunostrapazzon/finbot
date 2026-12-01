@@ -15,7 +15,7 @@ from finbot.bot import comandos
 from finbot.bot.agenda import agendar, alertar, ao_iniciar
 from finbot.bot.auth import handler_allowlist
 from finbot.bot.categorizacao import ao_escolher_categoria, ao_resolver_duplicado, pendentes
-from finbot.bot.conversa import ao_decidir_acao, ligar_ia
+from finbot.bot.conversa import ao_decidir_acao, ligar_ia, listar_acoes
 from finbot.bot.importar import importar, receber_documento
 from finbot.bot.onboarding import handler_onboarding
 from finbot.bot.sync import comando_sincronizar
@@ -56,6 +56,7 @@ def montar_app(
         ("meta", comandos.meta),
         ("metas", comandos.metas),
         ("previsao", comandos.previsao),
+        ("acoes", listar_acoes),
         ("resumo", comandos.resumo),
         ("desfazer", comandos.desfazer),
         ("pendentes", pendentes),

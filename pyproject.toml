@@ -8,6 +8,7 @@ dependencies = [
     "anthropic>=2.14.0",
     "fastapi>=0.120",
     "httpx>=0.28.1",
+    "mcp>=2",
     "ofxparse>=0.21",
     "openai>=3.59.0",
     "psycopg[binary]>=3.2",
@@ -23,6 +24,7 @@ dependencies = [
 [project.scripts]
 finbot = "finbot.__main__:main"
 finbot-api = "finbot.api:main"
+finbot-mcp = "finbot.mcp_servidor:main"
 
 [build-system]
 requires = ["uv_build>=0.13.10,<0.14.0"]

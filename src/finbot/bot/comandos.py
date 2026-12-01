@@ -28,6 +28,7 @@ TEXTO_AJUDA = (
     "• /limite Categoria 800 · /limite Categoria remover\n"
     "• /meta gasto Categoria 300 · /meta economia 500 · /metas\n"
     "• /previsao: estimativa do saldo no fim do mês\n"
+    "• /acoes: mudanças propostas esperando sua confirmação\n"
     "• /importar: mande o extrato do banco em .ofx ou .csv\n"
     "• /config: ciclo do mês, horários e % de alerta\n"
     "• Perguntas: 'quanto gastei com mercado esse mês?'\n"

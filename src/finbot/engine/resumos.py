@@ -131,7 +131,7 @@ def montar_resumo(
 
 
 # Inteiros que não são dinheiro. Todo outro inteiro dos resultados é valor em centavos.
-NAO_MONETARIOS = frozenset({"qtd", "pct", "dias_restantes"})
+NAO_MONETARIOS = frozenset({"qtd", "pct", "dias_restantes", "dias_passados", "meses"})
 
 
 def valores_em_reais(obj, chave: str = ""):

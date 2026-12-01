@@ -3,7 +3,7 @@
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import Application, ContextTypes
 
-from finbot.acoes import aprovar, recusar
+from finbot.acoes import aprovar, pendentes, recusar
 from finbot.ai.cadeia import CadeiaLLM
 from finbot.ai.conversa import conversar
 from finbot.ai.redacao import redigir
@@ -33,6 +33,19 @@ async def ao_decidir_acao(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         else:
             resultado = recusar(s, int(acao_id), quem="usuario")
     await q.edit_message_text(resultado)
+
+
+async def listar_acoes(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """/acoes: propostas esperando confirmação, venham do chat, do MCP ou da API."""
+    with context.bot_data["db"]() as s:
+        fila = [(a.id, a.descricao, a.origem) for a in pendentes(s)]
+    if not fila:
+        await mensagem(update).reply_text("Nenhuma ação esperando confirmação.")
+        return
+    for acao_id, descricao, origem in fila:
+        await mensagem(update).reply_text(
+            f"Proposta ({origem}): {descricao}.", reply_markup=botoes_da_acao(acao_id)
+        )
 
 
 def ligar_ia(app: Application, cadeia: CadeiaLLM) -> None:
