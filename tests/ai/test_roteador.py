@@ -2,7 +2,7 @@ import pytest
 
 from finbot.ai.cadeia import CadeiaLLM
 from finbot.ai.provider import ChamadaFerramenta, ErroProvedor, RespostaLLM
-from finbot.ai.roteador import rotear, rotear_hibrido, rotear_por_regras
+from finbot.ai.roteador import nao_e_lancamento, rotear, rotear_hibrido, rotear_por_regras
 
 
 class Classificador:
@@ -58,3 +58,29 @@ async def test_sem_regra_a_ia_decide():
 )
 async def test_falha_da_ia_cai_em_gastos(provedores):
     assert await rotear_hibrido(CadeiaLLM(provedores), "pra que serve isso?") == "gastos"
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "quanto gastei com troca de óleo?",
+        "gastei muito com ajuste de roupa",
+        "qual a muda mais cara?",
+    ],
+)
+def test_verbo_de_mudanca_no_meio_da_frase_nao_vira_planejamento(texto):
+    assert rotear_por_regras(texto) is None
+
+
+@pytest.mark.parametrize(
+    ("texto", "desvia"),
+    [
+        ("coloca o limite de mercado em 900", True),
+        ("devo investir 1000?", True),
+        ("troca de óleo 150", False),  # gasto, não pedido de mudança
+        ("ajuste da calça 40", False),
+        ("uber 18,90", False),
+    ],
+)
+def test_so_desvia_do_lancamento_o_que_claramente_nao_e_gasto(texto, desvia):
+    assert nao_e_lancamento(texto) is desvia

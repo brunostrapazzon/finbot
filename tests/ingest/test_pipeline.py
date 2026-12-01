@@ -207,3 +207,10 @@ def test_dica_do_banco_vence_a_palavra_chave(sessao):
     sessao.commit()
     res = ingerir(sessao, [tn("UBER *TRIP", -1890, dica_categoria="Viagens")])
     assert _get(sessao, res.novas[0]).dica_categoria == "Viagens"
+
+
+def test_sugestao_ignora_acento_no_nome_da_categoria(sessao):
+    sessao.add(Categoria(nome="Saude"))
+    sessao.commit()
+    res = ingerir(sessao, [tn("DROGARIA SAO PAULO", -3000)])
+    assert _get(sessao, res.novas[0]).dica_categoria == "Saude"

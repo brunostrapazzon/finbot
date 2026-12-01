@@ -127,3 +127,11 @@ async def test_acoes_lista_pendentes_com_botoes(bot_app, engine):
     ultima = _envios(bot_app)[-1]
     assert ultima["text"].startswith("Proposta (mcp): definir o limite mensal de Mercado")
     assert [t for t, _ in bot_app.fake.botoes_de(ultima)] == ["Confirmar", "Cancelar"]
+
+
+async def test_gasto_com_verbo_de_mudanca_continua_sendo_lancamento(bot_app):
+    p = Roteiro()
+    ligar_ia(bot_app, CadeiaLLM([p]))
+    await bot_app.process_update(msg(bot_app, "troca de óleo 150"))
+    assert "Anotado: troca de óleo R$ 150,00" in _envios(bot_app)[0]["text"]
+    assert p.recebido == []

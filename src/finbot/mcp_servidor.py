@@ -2,7 +2,7 @@
 
 - **Consultas** (marcadas read_only_hint): os valores saem em reais e passam pela máscara de
   privacidade antes de sair, porque quem lê é o modelo do cliente, fora do nosso controle.
-  Nomes de pessoas viram PESSOA_1, PESSOA_2… e não são revelados de volta.
+  Nomes de pessoas viram PESSOA_1, PESSOA_2… (estáveis entre chamadas) e não são revelados.
 - **Propostas** (propor_limite, propor_categoria): só criam uma ação pendente. Quem aprova
   é o usuário, no Telegram (/acoes) ou na API. Nada muda pelo MCP sozinho.
 
@@ -44,9 +44,12 @@ def criar_servidor(
     fabrica: sessionmaker[Session], hoje: Callable[[], date] = hoje_real
 ) -> MCPServer:
     mcp = MCPServer("finbot", instructions=INSTRUCOES)
+    # Uma máscara para o servidor todo: a mesma pessoa tem o mesmo apelido em todas as
+    # chamadas, e pessoas diferentes nunca dividem um apelido.
+    mascara = Mascara()
 
     def _saida(resultado: dict[str, Any]) -> dict[str, Any]:
-        return Mascara().mascarar(valores_em_reais(resultado))
+        return mascara.mascarar(valores_em_reais(resultado))
 
     def _consultar(nome: str, **args: Any) -> dict[str, Any]:
         args = {k: v for k, v in args.items() if v is not None}

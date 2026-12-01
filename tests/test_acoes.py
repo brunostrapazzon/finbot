@@ -127,3 +127,26 @@ def test_fila_tem_teto_para_nao_ser_inundada(sessao, base):
     # expiradas não contam: depois de 24 horas, a fila volta a aceitar
     depois = AGORA + VALIDADE + timedelta(minutes=1)
     assert propor_limite(sessao, "Mercado", 5000, origem="mcp", agora=depois).estado == "pendente"
+
+
+def test_proposta_igual_a_uma_pendente_nao_duplica(sessao, base):
+    a = propor_limite(sessao, "Mercado", 90000, origem="ia", agora=AGORA)
+    b = propor_limite(sessao, "mercado", 90000, origem="ia", agora=AGORA)
+    assert a.id == b.id and len(pendentes(sessao, agora=AGORA)) == 1
+
+
+def test_aprovacao_concorrente_executa_uma_vez(sessao, base, engine):
+    from sqlalchemy import update
+
+    from finbot.db.session import sessionmaker_para
+
+    acao = propor_limite(sessao, "Mercado", 90000, origem="ia", agora=AGORA)
+    sessao.get(AcaoPendente, acao.id)  # esta sessão viu a ação pendente
+    with sessionmaker_para(engine)() as outra:  # outro processo decidiu antes
+        outra.execute(
+            update(AcaoPendente).where(AcaoPendente.id == acao.id).values(estado="aprovada")
+        )
+        outra.commit()
+    assert aprovar(sessao, acao.id, agora=AGORA) == "Essa ação já foi decidida."
+    assert _cat(sessao, "Mercado").limite_mensal == 80000
+    assert [x for x in _auditoria(sessao) if x[1] == "aprovada"] == []

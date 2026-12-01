@@ -11,8 +11,11 @@ Nenhuma ação move dinheiro: os tipos possíveis são só os de EXECUTORES.
 import json
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from typing import Any, cast
 
 from sqlalchemy import func, select
+from sqlalchemy import update as sql_update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
 from finbot.db.models import AcaoPendente, Auditoria, Categoria, Transacao
@@ -149,15 +152,20 @@ def propor(
     if tipo not in EXECUTORES:
         raise AcaoInvalida(f"Ação desconhecida: {tipo}.")
     momento = agora or _agora()
-    if len(pendentes(sessao, momento)) >= MAX_PENDENTES:
+    validar, _ = EXECUTORES[tipo]
+    args_ok, descricao = validar(sessao, args)
+    argumentos = json.dumps(args_ok, ensure_ascii=False)
+    fila = pendentes(sessao, momento)
+    for igual in fila:  # o mesmo pedido repetido não vira uma segunda ação
+        if igual.tipo == tipo and igual.argumentos == argumentos:
+            return igual
+    if len(fila) >= MAX_PENDENTES:
         raise AcaoInvalida(
             f"Já há {MAX_PENDENTES} ações pendentes. Confirme ou cancele algumas em /acoes."
         )
-    validar, _ = EXECUTORES[tipo]
-    args_ok, descricao = validar(sessao, args)
     acao = AcaoPendente(
         tipo=tipo,
-        argumentos=json.dumps(args_ok, ensure_ascii=False),
+        argumentos=argumentos,
         descricao=descricao,
         origem=origem,
         estado="pendente",
@@ -196,15 +204,33 @@ def _decidir(
     sessao.commit()
 
 
+def _reservar(sessao: Session, acao_id: int, estado: str) -> bool:
+    """Tira a ação de "pendente" de forma atômica, no banco.
+
+    O bot e a API são processos separados: se os dois decidirem a mesma ação ao mesmo tempo,
+    só um consegue a reserva e só ele executa.
+    """
+    r = sessao.execute(
+        sql_update(AcaoPendente)
+        .where(AcaoPendente.id == acao_id, AcaoPendente.estado == "pendente")
+        .values(estado=estado)
+    )
+    sessao.commit()
+    return cast(CursorResult[Any], r).rowcount == 1
+
+
 def _pendente_ou_motivo(
-    sessao: Session, acao_id: int, quem: str, agora: datetime
+    sessao: Session, acao_id: int, quem: str, agora: datetime, reserva: str
 ) -> AcaoPendente | str:
     acao = sessao.get(AcaoPendente, acao_id)
     if acao is None:
         return "Essa ação não existe."
     if acao.estado != "pendente":
         return f"Essa ação já foi {acao.estado}."
-    if agora - acao.criada_em > VALIDADE:
+    expirada = agora - acao.criada_em > VALIDADE
+    if not _reservar(sessao, acao_id, "expirada" if expirada else reserva):
+        return "Essa ação já foi decidida."
+    if expirada:
         _decidir(sessao, acao, "expirada", quem, agora)
         return "Essa ação expirou (vale por 24 horas). Peça de novo, se ainda quiser."
     return acao
@@ -214,7 +240,7 @@ def aprovar(
     sessao: Session, acao_id: int, quem: str = "usuario", agora: datetime | None = None
 ) -> str:
     momento = agora or _agora()
-    acao = _pendente_ou_motivo(sessao, acao_id, quem, momento)
+    acao = _pendente_ou_motivo(sessao, acao_id, quem, momento, reserva="executando")
     if isinstance(acao, str):
         return acao
     validar, executar = EXECUTORES[acao.tipo]
@@ -234,7 +260,7 @@ def recusar(
     sessao: Session, acao_id: int, quem: str = "usuario", agora: datetime | None = None
 ) -> str:
     momento = agora or _agora()
-    acao = _pendente_ou_motivo(sessao, acao_id, quem, momento)
+    acao = _pendente_ou_motivo(sessao, acao_id, quem, momento, reserva="recusada")
     if isinstance(acao, str):
         return acao
     _decidir(sessao, acao, "recusada", quem, momento)

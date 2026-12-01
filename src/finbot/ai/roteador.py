@@ -35,8 +35,10 @@ _CONSELHO = re.compile(
     r")\b",
     re.IGNORECASE,
 )
+# Verbos de mudança só valem no começo da frase: "troca de óleo 150" e "quanto gastei com
+# troca de óleo?" usam "troca" como substantivo.
 _PLANEJAMENTO = re.compile(
-    r"\b("
+    r"^\s*("
     r"coloca|coloque|p[õo]e|ponha|define|defina|muda|mude|altera|altere|troca|troque"
     r"|categoriza|categorize|aumenta|aumente|diminui|diminua|ajusta|ajuste|cria|crie"
     r"|quero (um |o )?(limite|or[çc]amento)"
@@ -82,6 +84,21 @@ def rotear_por_regras(texto: str) -> Rota | None:
     if _DUVIDAS.search(texto):
         return "duvidas"
     return None
+
+
+# O que torna um pedido de mudança inconfundível com um lançamento de gasto.
+_OBJETO_DE_MUDANCA = re.compile(r"\b(limite|categoria|or[çc]amento)\b", re.IGNORECASE)
+
+
+def nao_e_lancamento(texto: str) -> bool:
+    """Mensagem com número que não deve virar lançamento ("coloca o limite em 900").
+
+    Planejamento só desvia se citar limite, categoria ou orçamento: "troca de óleo 150" é gasto.
+    """
+    rota = rotear_por_regras(texto)
+    if rota == "planejamento":
+        return bool(_OBJETO_DE_MUDANCA.search(texto))
+    return rota is not None
 
 
 def rotear(texto: str) -> Rota:

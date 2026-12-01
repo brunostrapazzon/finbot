@@ -4,6 +4,7 @@ Na rota de gastos, cada uma executa uma consulta do motor (SQL, só leitura). Na
 planejamento, só existem ferramentas que PROPÕEM uma ação para a fila de aprovação.
 """
 
+import math
 from datetime import date
 from inspect import signature
 
@@ -151,7 +152,12 @@ def propor_de_chamada(
     try:
         if chamada.nome == "propor_limite":
             valor = a.get("valor_reais")
-            if isinstance(valor, bool) or not isinstance(valor, int | float):
+            # JSON aceita NaN e Infinity: round() quebraria com eles.
+            if (
+                isinstance(valor, bool)
+                or not isinstance(valor, int | float)
+                or not math.isfinite(valor)
+            ):
                 return {"erro": "valor_invalido"}
             if not isinstance(a.get("categoria"), str):
                 return {"erro": "argumentos_invalidos"}
