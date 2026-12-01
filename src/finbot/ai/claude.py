@@ -76,4 +76,13 @@ class ProvedorClaude:
             for b in resp.content
             if b.type == "tool_use"
         ]
-        return RespostaLLM("".join(textos) or None, chamadas, self.nome, latencia, conteudo)
+        uso = getattr(resp, "usage", None)
+        return RespostaLLM(
+            "".join(textos) or None,
+            chamadas,
+            self.nome,
+            latencia,
+            conteudo,
+            tokens_entrada=int(getattr(uso, "input_tokens", 0) or 0),
+            tokens_saida=int(getattr(uso, "output_tokens", 0) or 0),
+        )

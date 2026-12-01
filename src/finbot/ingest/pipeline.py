@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from finbot.db.models import RegraCategorizacao, Transacao
+from finbot.db.models import Categoria, RegraCategorizacao, Transacao
 from finbot.ingest.categorizar import categorizar
 from finbot.ingest.classificar import (
     classificar_tipo,
@@ -13,6 +13,7 @@ from finbot.ingest.classificar import (
     parece_pessoa,
 )
 from finbot.ingest.dedup import achar_suspeita
+from finbot.ingest.palavras_chave import sugerir_categoria
 from finbot.sources.base import TransacaoNormalizada
 
 
@@ -30,9 +31,16 @@ def precisa_categoria(tx: Transacao) -> bool:
     return tx.tipo == "gasto" or (tx.tipo == "receita" and eh_estorno(tx.descricao))
 
 
+def _sugestao(descricao: str, categorias: dict[str, str]) -> str | None:
+    """Palavra-chave que aponta para uma categoria que o usuário tem (com a grafia dele)."""
+    sugerida = sugerir_categoria(descricao)
+    return categorias.get(sugerida.lower()) if sugerida else None
+
+
 def ingerir(sessao: Session, itens: Iterable[TransacaoNormalizada]) -> ResultadoIngestao:
     res = ResultadoIngestao()
     regras = sessao.scalars(select(RegraCategorizacao)).all()
+    categorias = {n.lower(): n for n in sessao.scalars(select(Categoria.nome))}
     vistos: set[tuple[str, str]] = set()
     for t in itens:
         chave = (t.fonte, t.id_externo)
@@ -48,6 +56,9 @@ def ingerir(sessao: Session, itens: Iterable[TransacaoNormalizada]) -> Resultado
 
         estab = normalizar_estabelecimento(t.descricao)
         tipo = classificar_tipo(t, estab, regras)
+        pessoa = parece_pessoa(t.descricao, estab)
+        # Só sugestão (mostrada na pergunta de categoria): quem decide é o usuário.
+        dica = t.dica_categoria or (None if pessoa else _sugestao(t.descricao, categorias))
         tx = Transacao(
             fonte=t.fonte,
             id_externo=t.id_externo,
@@ -58,9 +69,9 @@ def ingerir(sessao: Session, itens: Iterable[TransacaoNormalizada]) -> Resultado
             tipo=tipo,
             conta=t.conta,
             parcela=t.parcela,
-            dica_categoria=t.dica_categoria,
+            dica_categoria=dica,
             pendente=t.pendente,
-            pessoa=parece_pessoa(t.descricao, estab),
+            pessoa=pessoa,
             categoria_id=categorizar(estab, regras) if tipo in ("gasto", "receita") else None,
             suspeita_de=achar_suspeita(sessao, t, estab),
         )
