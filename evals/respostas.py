@@ -25,6 +25,7 @@ from evals.run import _p95, _pct, provedor_de
 from finbot.ai.cadeia import CadeiaLLM
 from finbot.ai.checagem import _REAIS
 from finbot.ai.conversa import TEXTO_FORA_ESCOPO, TEXTO_NUMERO_SUSPEITO, responder
+from finbot.ai.prompts import linha_de_versoes
 from finbot.ai.texto_sql import responder_sql
 from finbot.bot.comandos import TEXTO_AJUDA
 from finbot.db.session import criar_engine, init_db, sessionmaker_para
@@ -157,6 +158,7 @@ def tabela_comparativa(
     ]
     for i, r in enumerate(resultados[modos[0]]):
         linhas.append(f"| {r.id} | " + " | ".join(resultados[m][i].veredito for m in modos) + " |")
+    linhas += ["", linha_de_versoes()]
     return "\n".join(linhas) + "\n"
 
 

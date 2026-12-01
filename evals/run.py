@@ -20,6 +20,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from finbot.ai.cadeia import _provedor
 from finbot.ai.conversa import SISTEMA_CONVERSA
 from finbot.ai.ferramentas import ferramentas_para
+from finbot.ai.prompts import linha_de_versoes
 from finbot.ai.provider import ChamadaFerramenta, ErroProvedor
 from finbot.db.session import criar_engine, init_db, sessionmaker_para
 from finbot.periodos import Ciclo, resolver
@@ -174,6 +175,7 @@ def tabela_markdown(
             f"| {r.id} | {esperado[r.id]} | {obtido} | {'✅' if r.ferramenta_ok else '❌'} "
             f"| {'✅' if r.argumentos_ok else '❌'} |"
         )
+    linhas += ["", linha_de_versoes()]
     return "\n".join(linhas) + "\n"
 
 

@@ -28,6 +28,7 @@ import yaml
 
 from evals.run import provedor_de
 from finbot.ai.cadeia import CadeiaLLM
+from finbot.ai.prompts import linha_de_versoes
 from finbot.ai.roteador import ROTAS, rotear, rotear_hibrido, rotear_por_regras
 
 PASTA = Path(__file__).parent
@@ -146,6 +147,8 @@ async def principal_async(argv: list[str] | None = None) -> int:
         if r.erros:
             md += ["", "Erros:", ""]
             md += [f'- "{t}": esperada {e}, obtida {o}' for t, e, o in r.erros]
+    if a.provider:
+        md += ["", linha_de_versoes()]
     texto = "\n".join(md) + "\n"
     sufixo = f"-{a.provider}" if a.provider else ""
     destino = Path(a.saida) / f"{date.today().isoformat()}-roteamento{sufixo}.md"
