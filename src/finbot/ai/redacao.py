@@ -7,6 +7,7 @@ from finbot.ai.cadeia import CadeiaLLM, SemProvedor
 from finbot.ai.checagem import numeros_ok, tem_conselho
 from finbot.ai.privacidade import Mascara
 from finbot.ai.template import bloco_sem_categoria, renderizar_template
+from finbot.engine.resumos import valores_em_reais
 
 SISTEMA_RESUMO = """Você escreve o resumo financeiro do usuário para o Telegram, a partir do \
 JSON que recebe. O JSON já tem todos os números calculados.
@@ -31,7 +32,7 @@ async def redigir(cadeia: CadeiaLLM, resumo: dict) -> str:
     if resumo["sem_dados"]:
         return renderizar_template(resumo)
     mascara = Mascara()
-    dados = json.dumps(mascara.mascarar(_para_ia(resumo)), ensure_ascii=False)
+    dados = json.dumps(mascara.mascarar(valores_em_reais(_para_ia(resumo))), ensure_ascii=False)
     try:
         r = await cadeia.gerar(SISTEMA_RESUMO, [{"role": "user", "content": dados}])
     except SemProvedor:

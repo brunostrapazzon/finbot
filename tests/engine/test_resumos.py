@@ -3,7 +3,7 @@ from datetime import date
 
 from finbot.ai.template import renderizar_template
 from finbot.dinheiro import formatar
-from finbot.engine.resumos import montar_resumo, valores_monetarios
+from finbot.engine.resumos import montar_resumo, valores_em_reais, valores_monetarios
 
 
 def test_sem_transacoes_marca_sem_dados(sessao):
@@ -78,3 +78,37 @@ def test_lista_sem_categoria_tem_teto_para_caber_no_telegram():
     linhas = bloco_sem_categoria({"sem_categoria_lista": itens})
     assert len([x for x in linhas if x.startswith("•")]) == MAX_SEM_CATEGORIA
     assert linhas[-1] == f"… e mais {50 - MAX_SEM_CATEGORIA}. Veja e categorize em /categorias."
+
+
+def test_valores_em_reais_formata_dinheiro_e_mantem_contagens():
+    bruto = {
+        "total": 437258,
+        "qtd": 42,
+        "itens": [{"valor": -3200, "pct": 110, "dias_restantes": 3, "atingida": True}],
+        "variacao_pct": -21.0,
+        "periodo": {"id": "mes:2026-11"},
+    }
+    assert valores_em_reais(bruto) == {
+        "total": "R$ 4.372,58",
+        "qtd": 42,
+        "itens": [{"valor": "-R$ 32,00", "pct": 110, "dias_restantes": 3, "atingida": True}],
+        "variacao_pct": -21.0,
+        "periodo": {"id": "mes:2026-11"},
+    }
+
+
+def test_resumo_para_ia_so_tem_inteiros_que_nao_sao_dinheiro(sessao, base):
+    inteiros: set[str] = set()
+
+    def visitar(x, chave=""):
+        if isinstance(x, dict):
+            for k, v in x.items():
+                visitar(v, k)
+        elif isinstance(x, list):
+            for v in x:
+                visitar(v, chave)
+        elif isinstance(x, int) and not isinstance(x, bool):
+            inteiros.add(chave)
+
+    visitar(valores_em_reais(montar_resumo(sessao, "mensal", date(2026, 12, 2))))
+    assert inteiros <= {"qtd", "pct", "dias_restantes"}
