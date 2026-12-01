@@ -12,7 +12,8 @@ from finbot.db.session import criar_engine, init_db, sessionmaker_para
 from tests.ai.test_conversa import Roteiro, chamada, texto
 from tests.conftest import URL_TESTE
 
-TOKEN = "segredo-de-teste-com-32-caracteres-ou-mais"
+# Montado em tempo de execução: um literal longo e variado parece chave para o gitleaks.
+TOKEN = "t" * 40
 HOJE = date(2026, 11, 22)
 
 
